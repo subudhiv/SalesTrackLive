@@ -23,7 +23,9 @@ import {
   MapPin,
   RefreshCw,
   Plus,
-  Copy as CopyIcon
+  Copy as CopyIcon,
+  User,
+  UserCog
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -33,18 +35,27 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import Link from "next/link";
 import { useToast } from "@/components/ui/use-toast";
 import { uploadImageClient } from "@/app/lib/clientCloudinary";
 import imageCompression from "browser-image-compression";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-interface SalesPerson {
+interface TeamMember {
   id: string;
   fullname?: string;
   email?: string;
   phone?: string;
   region?: string;
+  role?: string;
   status?: string;
   createdat?: string;
   is_active?: boolean;
@@ -54,10 +65,11 @@ interface SalesPerson {
 }
 
 export default function SalesPeoplePage() {
-  const [salespeople, setSalespeople] = useState<SalesPerson[]>([]);
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
-  const [adminProfile, setAdminProfile] = useState<SalesPerson | null>(null);
+  const [adminProfile, setAdminProfile] = useState<TeamMember | null>(null);
+  const [activeRole, setActiveRole] = useState<string>("merchandiser");
   const { user } = useAuth();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -91,73 +103,73 @@ export default function SalesPeoplePage() {
     }
   };
 
-  // Function to fetch salespeople that can be called at any time
-  const fetchSalespeople = async () => {
+  // Function to fetch team members that can be called at any time
+  const fetchTeamMembers = async () => {
     setIsLoading(true);
     try {
-      console.log("Fetching salespeople data...");
+      console.log("Fetching team members data...");
       
       // Get the current user's ID from the session
       const { data: { session } } = await supabaseClient.auth.getSession();
       
       if (!session || !session.user) {
         console.error("No authenticated session found");
-        throw new Error("You must be logged in to view salespeople");
+        throw new Error("You must be logged in to view team members");
       }
       
       const userId = session.user.id;
       console.log("Using authenticated user ID:", userId);
       
-      // Fetch profiles with merchandiser role and admin_id filter
+      // Fetch profiles with the selected role and admin_id filter
       const { data, error } = await supabaseClient
         .from('profiles')
         .select('*')
         .eq('admin_id', userId)
-        .eq('role', 'merchandiser')
+        .eq('role', activeRole)
         .order('createdat', { ascending: false });
       
       if (error) {
-        console.error('Error fetching salespeople:', error);
-        setSalespeople([]);
+        console.error('Error fetching team members:', error);
+        setTeamMembers([]);
         return;
       }
       
-      console.log('Fetched salespeople:', data);
-      setSalespeople(data || []);
+      console.log(`Fetched ${activeRole}s:`, data);
+      setTeamMembers(data || []);
     } catch (error) {
       console.error('Error:', error);
-      setSalespeople([]);
+      setTeamMembers([]);
     } finally {
       setIsLoading(false);
     }
   };
   
-  // Fetch salespeople when component mounts
+  // Fetch team members when component mounts or role changes
   useEffect(() => {
     if (user) {
-      fetchSalespeople();
+      fetchTeamMembers();
       fetchAdminProfile();
     }
-  }, [user]);
+  }, [user, activeRole]);
   
-  // Filter salespeople by search query
-  const filteredSalespeople = salespeople.filter(person => {
-      if (!searchQuery) return true;
-      
+  // Filter team members by search query
+  const filteredTeamMembers = teamMembers.filter(person => {
+    if (!searchQuery) return true;
+    
     const query = searchQuery.toLowerCase();
-      return (
+    return (
       person.fullname?.toLowerCase().includes(query) ||
       person.email?.toLowerCase().includes(query) ||
       person.phone?.toLowerCase().includes(query) ||
       person.region?.toLowerCase().includes(query)
-      );
-    });
+    );
+  });
 
-  // Count active and inactive salespeople
-  const activeSalespeople = salespeople.filter(person => person.is_active !== false).length;
-  const inactiveSalespeople = salespeople.filter(person => person.is_active === false).length;
+  // Count active and inactive team members
+  const activeTeamMembers = teamMembers.filter(person => person.is_active !== false).length;
+  const inactiveTeamMembers = teamMembers.filter(person => person.is_active === false).length;
   
-  // Toggle salesperson active status
+  // Toggle team member active status
   const toggleStatus = async (id: string, currentStatus: boolean) => {
     try {
       // Get the current user's ID from the session
@@ -165,7 +177,7 @@ export default function SalesPeoplePage() {
       
       if (!session || !session.user) {
         console.error("No authenticated session found");
-        throw new Error("You must be logged in to update salespeople");
+        throw new Error("You must be logged in to update team members");
       }
       
       const userId = session.user.id;
@@ -196,7 +208,7 @@ export default function SalesPeoplePage() {
       }
       
       // Refresh the data
-      fetchSalespeople();
+      fetchTeamMembers();
     } catch (error) {
       console.error('Error in toggleStatus:', error);
     }
@@ -207,14 +219,28 @@ export default function SalesPeoplePage() {
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold">Sales Team Management</h1>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={fetchSalespeople}>
+          <Button variant="outline" onClick={fetchTeamMembers}>
             <RefreshCw className="mr-2 h-4 w-4" /> Refresh
           </Button>
-          <Button asChild>
-            <Link href="/dashboard/salespeople/add">
-              <Plus className="mr-2 h-4 w-4" /> Add New Member
-            </Link>
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button>
+                <Plus className="mr-2 h-4 w-4" /> Add New Member
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem asChild>
+                <Link href="/dashboard/salespeople/add">
+                  <User className="mr-2 h-4 w-4" /> Add Merchandiser
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/dashboard/salespeople/add/manager">
+                  <UserCog className="mr-2 h-4 w-4" /> Add Manager
+                </Link>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
@@ -225,7 +251,7 @@ export default function SalesPeoplePage() {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{isLoading ? "..." : salespeople.length}</div>
+            <div className="text-2xl font-bold">{isLoading ? "..." : teamMembers.length}</div>
           </CardContent>
         </Card>
         
@@ -235,7 +261,7 @@ export default function SalesPeoplePage() {
             <UserCheck className="h-4 w-4 text-green-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{isLoading ? "..." : activeSalespeople}</div>
+            <div className="text-2xl font-bold">{isLoading ? "..." : activeTeamMembers}</div>
           </CardContent>
         </Card>
         
@@ -245,200 +271,212 @@ export default function SalesPeoplePage() {
             <UserX className="h-4 w-4 text-red-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{isLoading ? "..." : inactiveSalespeople}</div>
+            <div className="text-2xl font-bold">{isLoading ? "..." : inactiveTeamMembers}</div>
           </CardContent>
         </Card>
       </div>
 
-      <div className="flex items-center justify-between gap-4">
-          <div className="relative w-full max-w-sm">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              type="search"
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="relative w-full max-w-sm">
+          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input
+            type="search"
             placeholder="Search team members..."
-              className="pl-8"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
+            className="pl-8"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
         </div>
+        <div>
+          <Tabs defaultValue="merchandiser" value={activeRole} onValueChange={setActiveRole}>
+            <TabsList>
+              <TabsTrigger value="merchandiser">Merchandisers</TabsTrigger>
+              <TabsTrigger value="manager">Managers</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
+      </div>
 
-        {/* Admin Details Table */}
-        {adminProfile && (
-          <div className="rounded-md border bg-muted/50 p-4 mb-6">
-            <h2 className="text-xl font-semibold mb-2">Admin Details</h2>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Phone</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Access Code</TableHead>
-                  <TableHead>Photo</TableHead>
-                  <TableHead>Edit</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                <TableRow>
-                  <TableCell>{adminProfile.fullname || 'Unnamed'}</TableCell>
-                  <TableCell>{adminProfile.email || 'No email'}</TableCell>
-                  <TableCell>{adminProfile.phone || 'No phone'}</TableCell>
-                  <TableCell>
-                    <div className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold bg-blue-100 text-blue-800`}>
-                      Admin
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      {adminProfile.access_code ? (
-                        <>
-                          <span className="font-mono text-sm">{adminProfile.access_code}</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              navigator.clipboard.writeText(adminProfile.access_code!);
-                              toast({
-                                title: "Copied!",
-                                description: `Access code copied to clipboard.`,
-                                duration: 1500,
-                              });
-                            }}
-                            className="p-1 rounded hover:bg-gray-100"
-                            title="Copy access code"
-                          >
-                            <CopyIcon className="h-4 w-4" />
-                          </button>
-                        </>
+      {/* Admin Details Table */}
+      {adminProfile && (
+        <div className="rounded-md border bg-muted/50 p-4 mb-6">
+          <h2 className="text-xl font-semibold mb-2">Admin Details</h2>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>S.No</TableHead>
+                <TableHead>Name</TableHead>
+                <TableHead>Email</TableHead>
+                <TableHead>Phone</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Access Code</TableHead>
+                <TableHead>Photo</TableHead>
+                <TableHead>Edit</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <TableRow>
+                <TableCell className="font-medium text-center">1</TableCell>
+                <TableCell>{adminProfile.fullname || 'Unnamed'}</TableCell>
+                <TableCell>{adminProfile.email || 'No email'}</TableCell>
+                <TableCell>{adminProfile.phone || 'No phone'}</TableCell>
+                <TableCell>
+                  <div className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold bg-blue-100 text-blue-800`}>
+                    Admin
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <div className="flex items-center gap-2">
+                    {adminProfile.access_code ? (
+                      <>
+                        <span className="font-mono text-sm">{adminProfile.access_code}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(adminProfile.access_code!);
+                            toast({
+                              title: "Copied!",
+                              description: `Access code copied to clipboard.`,
+                              duration: 1500,
+                            });
+                          }}
+                          className="p-1 rounded hover:bg-gray-100"
+                          title="Copy access code"
+                        >
+                          <CopyIcon className="h-4 w-4" />
+                        </button>
+                      </>
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <div className="flex flex-col items-center gap-2">
+                    <div className="w-12 h-12 rounded-full overflow-hidden bg-gray-200 flex items-center justify-center">
+                      {adminProfile?.avatar_url ? (
+                        <img 
+                          src={adminProfile.avatar_url} 
+                          alt="Profile" 
+                          className="w-full h-full object-cover"
+                          onError={(e) => {
+                            console.error("Image failed to load:", adminProfile.avatar_url);
+                            e.currentTarget.onerror = null; 
+                            e.currentTarget.src = `https://ui-avatars.com/api/?name=${
+                              adminProfile.fullname?.split(" ").map(n => n[0]).join("") || "A"
+                            }&size=96`;
+                          }}
+                        />
                       ) : (
-                        <span className="text-muted-foreground">—</span>
+                        <span className="text-lg font-bold text-gray-600">
+                          {adminProfile.fullname
+                            ? adminProfile.fullname.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2)
+                            : "A"}
+                        </span>
                       )}
                     </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-col items-center gap-2">
-                      <div className="w-12 h-12 rounded-full overflow-hidden bg-gray-200 flex items-center justify-center">
-                        {adminProfile?.avatar_url ? (
-                          <img 
-                            src={adminProfile.avatar_url} 
-                            alt="Profile" 
-                            className="w-full h-full object-cover"
-                            onError={(e) => {
-                              console.error("Image failed to load:", adminProfile.avatar_url);
-                              e.currentTarget.onerror = null; 
-                              e.currentTarget.src = `https://ui-avatars.com/api/?name=${
-                                adminProfile.fullname?.split(" ").map(n => n[0]).join("") || "A"
-                              }&size=96`;
-                            }}
-                          />
-                        ) : (
-                          <span className="text-lg font-bold text-gray-600">
-                            {adminProfile.fullname
-                              ? adminProfile.fullname.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2)
-                              : "A"}
-                          </span>
-                        )}
-                      </div>
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        
+                        try {
+                          console.log("File selected:", file.name);
                           
-                          try {
-                            console.log("File selected:", file.name);
+                          // Compress image
+                          const compressed = await imageCompression(file, {
+                            maxSizeMB: 0.1,
+                            maxWidthOrHeight: 400,
+                            useWebWorker: true
+                          });
+                          
+                          console.log("Image compressed");
+                          
+                          // Upload to Cloudinary
+                          const { url } = await uploadImageClient(compressed);
+                          console.log("Uploaded to Cloudinary:", url);
+                          
+                          // Update profile with the new avatar_url
+                          const { error } = await supabaseClient
+                            .from("profiles")
+                            .update({ 
+                              avatar_url: url,
+                              updatedat: new Date().toISOString() 
+                            })
+                            .eq("id", user?.id);
                             
-                            // Compress image
-                            const compressed = await imageCompression(file, {
-                              maxSizeMB: 0.1,
-                              maxWidthOrHeight: 400,
-                              useWebWorker: true
-                            });
-                            
-                            console.log("Image compressed");
-                            
-                            // Upload to Cloudinary
-                            const { url } = await uploadImageClient(compressed);
-                            console.log("Uploaded to Cloudinary:", url);
-                            
-                            // Update profile with the new avatar_url
-                            const { error } = await supabaseClient
-                              .from("profiles")
-                              .update({ 
-                                avatar_url: url,
-                                updatedat: new Date().toISOString() 
-                              })
-                              .eq("id", user?.id);
-                              
-                            if (error) {
-                              console.error("Error updating profile:", error);
-                              throw error;
-                            }
-                            
-                            console.log("Avatar URL updated in database:", url);
-                            
-                            // Force a complete refresh of the page to ensure all components update
-                            window.location.reload();
-                          } catch (err) {
-                            console.error("Upload error:", err);
-                            toast({
-                              title: "Error",
-                              description: err instanceof Error ? err.message : "Failed to update photo",
-                              variant: "destructive"
-                            });
+                          if (error) {
+                            console.error("Error updating profile:", error);
+                            throw error;
                           }
-                        }}
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          console.log("Button clicked");
-                          fileInputRef.current?.click();
-                        }}
-                      >
-                        Upload Photo
-                      </Button>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Button asChild variant="outline" size="sm">
-                      <Link href="/dashboard/admin/edit">
-                        Edit
-                      </Link>
+                          
+                          console.log("Avatar URL updated in database:", url);
+                          
+                          // Force a complete refresh of the page to ensure all components update
+                          window.location.reload();
+                        } catch (err) {
+                          console.error("Upload error:", err);
+                          toast({
+                            title: "Error",
+                            description: err instanceof Error ? err.message : "Failed to update photo",
+                            variant: "destructive"
+                          });
+                        }
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        console.log("Button clicked");
+                        fileInputRef.current?.click();
+                      }}
+                    >
+                      Upload Photo
                     </Button>
-                  </TableCell>
-                </TableRow>
-              </TableBody>
-            </Table>
-          </div>
-        )}
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <Button asChild variant="outline" size="sm">
+                    <Link href="/dashboard/admin/edit">
+                      Edit
+                    </Link>
+                  </Button>
+                </TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
+        </div>
+      )}
 
-        {isLoading ? (
-          <div className="flex justify-center items-center py-8">
-            <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
-          </div>
-        ) : (
+      {isLoading ? (
+        <div className="flex justify-center items-center py-8">
+          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
+        </div>
+      ) : (
         <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>S.No</TableHead>
+                <TableHead>Name</TableHead>
                 <TableHead>Email</TableHead>
                 <TableHead>Phone</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Access Code</TableHead>
                 <TableHead className="w-[50px]"></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-              {filteredSalespeople.length > 0 ? (
-                filteredSalespeople.map((person) => (
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredTeamMembers.length > 0 ? (
+                filteredTeamMembers.map((person, index) => (
                   <TableRow key={person.id}>
+                    <TableCell className="font-medium text-center">{index + 1}</TableCell>
                     <TableCell>
                       <div className="font-medium">{person.fullname || 'Unnamed'}</div>
                     </TableCell>
@@ -499,6 +537,13 @@ export default function SalesPeoplePage() {
                               Edit Details
                             </Link>
                           </DropdownMenuItem>
+                          {person.role === 'manager' && (
+                            <DropdownMenuItem asChild>
+                              <Link href={`/dashboard/salespeople/manager/${person.id}/team`}>
+                                Manage Team
+                              </Link>
+                            </DropdownMenuItem>
+                          )}
                           <DropdownMenuSeparator />
                           <DropdownMenuItem 
                             onClick={() => toggleStatus(person.id, person.is_active !== false)}
@@ -518,14 +563,16 @@ export default function SalesPeoplePage() {
               ) : (
                 <TableRow>
                   <TableCell colSpan={6} className="h-24 text-center">
-                    No team members found. Click "Add New Member" to create your first team member.
+                    {activeRole === 'merchandiser' 
+                      ? "No merchandisers found. Click 'Add New Member' to create your first merchandiser."
+                      : "No managers found. Click 'Add New Member' to create your first manager."}
                   </TableCell>
                 </TableRow>
               )}
-              </TableBody>
-            </Table>
-          </div>
-        )}
+            </TableBody>
+          </Table>
+        </div>
+      )}
     </div>
   );
-} 
+}

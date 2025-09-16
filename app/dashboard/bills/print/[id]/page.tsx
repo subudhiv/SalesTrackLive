@@ -4,10 +4,12 @@ import { useState, useEffect, useRef } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { createBrowserClient } from "@supabase/ssr";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Download, Printer } from "lucide-react";
+import { ArrowLeft, Download, Printer, FileSpreadsheet, FileText, FileType } from "lucide-react";
 import { useReactToPrint } from "react-to-print";
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
+import * as XLSX from 'xlsx';
+import { saveAs } from 'file-saver';
 import { 
   Select, 
   SelectContent, 
@@ -62,6 +64,9 @@ interface BillItem {
   quantity: number;
   unit_price: number;
   sale_price: number;
+  sale_price_text?: string;
+  mrp?: number;
+  discount?: number;
   total: number;
 }
 
@@ -101,16 +106,16 @@ const CompactBill = ({ bill, billItems, formatDate }: { bill: Bill; billItems: B
     <div className="flex justify-between items-center p-1 bg-gray-50 border-b">
       <div className="flex-1">
         <h1 className="text-xs font-bold text-black">
-          {bill.company_details?.name || 'ADISHTU LIFE SCIENCE'}
+          {bill.company_details?.name}
         </h1>
         <p className="text-xs text-black mt-0.5">
-          {bill.company_details?.address || 'plot no. 52/6, TNHB colony mela anuppanadi, Madurai - 625009, madurai, Tamil Nadu - 625009'}
+          {bill.company_details?.address}
         </p>
         <div className="grid grid-cols-2 gap-x-1 mt-0.5 text-xs">
-          <p className="text-black">Tel: {bill.company_details?.phone || '9489741151'}</p>
-          <p className="text-black">{bill.company_details?.email || 'support@adishtu.com'}</p>
-          <p className="text-black">GSTIN: {bill.company_details?.gst || '33ACBFA3633N1ZI'}</p>
-          <p className="text-black">State Code: {bill.company_details?.state_code || '33'}</p>
+          <p className="text-black">Tel: {bill.company_details?.phone}</p>
+          <p className="text-black">{bill.company_details?.email}</p>
+          <p className="text-black">GSTIN: {bill.company_details?.gst}</p>
+          <p className="text-black">State Code: {bill.company_details?.state_code}</p>
         </div>
       </div>
       <div className="w-8 h-8 relative flex items-center justify-center">
@@ -183,17 +188,30 @@ const CompactBill = ({ bill, billItems, formatDate }: { bill: Bill; billItems: B
           </thead>
           <tbody>
             {billItems && billItems.length > 0 ? (
-              billItems.map((item, index) => (
-                <tr key={index} className="border-b hover:bg-gray-50 text-black">
-                  <td className="py-0.5 px-0.5 text-black">
-                    <div className="font-medium text-black text-xs">{item.name || item.product_name || 'Product'}</div>
-                  </td>
-                  <td className="py-0.5 px-0.5 text-center text-black text-xs">{"4099"}</td>
-                  <td className="py-0.5 px-0.5 text-center text-black text-xs">{item.quantity} PCS</td>
-                  <td className="py-0.5 px-0.5 text-right text-black text-xs">₹{(item.sale_price || 0).toFixed(2)}</td>
-                  <td className="py-0.5 px-0.5 text-right font-medium text-black text-xs">₹{((item.sale_price || 0) * (item.quantity || 0)).toFixed(2)}</td>
-                </tr>
-              ))
+              billItems.map((item, index) => {
+                const mrp = Number(item.mrp || 0);
+                const salePrice = Number(item.sale_price || item.sale_price_text || 0);
+                const discount = Number(item.discount || 0);
+                const quantity = Number(item.quantity || 0);
+                
+                // Business Logic: Discount is applied on Sale Price, not MRP
+                const basePrice = salePrice || mrp;
+                const discountAmount = (basePrice * discount) / 100;
+                const finalPrice = basePrice - discountAmount;
+                const total = finalPrice * quantity;
+                
+                return (
+                  <tr key={index} className="border-b hover:bg-gray-50 text-black">
+                    <td className="py-0.5 px-0.5 text-black">
+                      <div className="font-medium text-black text-xs">{item.name || item.product_name || 'Product'}</div>
+                    </td>
+                    <td className="py-0.5 px-0.5 text-center text-black text-xs">{"4099"}</td>
+                    <td className="py-0.5 px-0.5 text-center text-black text-xs">{quantity} PCS</td>
+                    <td className="py-0.5 px-0.5 text-right text-black text-xs">₹{basePrice.toFixed(2)}</td>
+                    <td className="py-0.5 px-0.5 text-right font-medium text-black text-xs">₹{total.toFixed(2)}</td>
+                  </tr>
+                );
+              })
             ) : (
               <tr>
                 <td colSpan={5} className="py-1 text-center text-black text-xs">
@@ -243,18 +261,18 @@ const CompactBill = ({ bill, billItems, formatDate }: { bill: Bill; billItems: B
         </p>
       </div>
       <div className="text-right">
-        <h4 className="font-semibold text-xs mb-0.5 text-black">For {bill.company_details?.name || 'ADISHTU LIFE SCIENCE'}</h4>
+        <h4 className="font-semibold text-xs mb-0.5 text-black">For {bill.company_details?.name}</h4>
         <div className="text-xs text-black">
-          <p className="mb-0.5 text-black"><strong className="text-black">Bank:</strong> {bill.company_details?.bank_name || 'Bank Name'}</p>
-          <p className="mb-0.5 text-black"><strong className="text-black">A/C:</strong> {bill.company_details?.bank_account || 'Account Number'}</p>
-          <p className="mb-0.5 text-black"><strong className="text-black">IFSC:</strong> {bill.company_details?.bank_ifsc || 'IFSC Code'}</p>
+          <p className="mb-0.5 text-black"><strong className="text-black">Bank:</strong> {bill.company_details?.bank_name}</p>
+          <p className="mb-0.5 text-black"><strong className="text-black">A/C:</strong> {bill.company_details?.bank_account}</p>
+          <p className="mb-0.5 text-black"><strong className="text-black">IFSC:</strong> {bill.company_details?.bank_ifsc}</p>
         </div>
       </div>
     </div>
 
     {/* Footer */}
     <div className="text-center py-1 bg-gray-50 border-t text-xs text-black mt-auto">
-      <p className="text-black">Thank you for your business! | {bill.company_details?.website || 'www.adishtu.com'}</p>
+      <p className="text-black">Thank you for your business! | {bill.company_details?.website}</p>
     </div>
   </div>
 );
@@ -317,12 +335,14 @@ export default function BillPrintPage() {
           if (typeof data.bill_items === 'string') {
             try {
               const parsedItems = JSON.parse(data.bill_items);
-              items = parsedItems.items || [];
+              items = parsedItems.items || parsedItems || [];
             } catch (error) {
               console.error("Error parsing bill_items:", error);
             }
           } else if (data.bill_items.items && Array.isArray(data.bill_items.items)) {
             items = data.bill_items.items;
+          } else if (Array.isArray(data.bill_items)) {
+            items = data.bill_items;
           }
         }
         
@@ -338,19 +358,7 @@ export default function BillPrintPage() {
         // Merge company settings with bill data
         const billWithCompanyDetails = {
           ...data,
-          company_details: companySettings || {
-            name: 'ADISHTU LIFE SCIENCE',
-            logo: '',
-            address: 'plot no. 52/6, TNHB colony mela anuppanadi, Madurai - 625009',
-            phone: '9489741151',
-            email: 'support@adishtu.com',
-            gst: '33ACBFA3633N1ZI',
-            state_code: '33',
-            website: 'www.adishtu.com',
-            bank_name: 'City Union Bank',
-            bank_account: '510909010120871',
-            bank_ifsc: 'CIUB0000283'
-          }
+          company_details: companySettings
         };
         
         setBill(billWithCompanyDetails);
@@ -419,6 +427,123 @@ export default function BillPrintPage() {
     } catch (error) {
       console.error("Error generating PDF:", error);
     }
+  };
+
+  // Function to export as Excel
+  const exportToExcel = () => {
+    if (!bill || !billItems) return;
+    
+    const workbook = XLSX.utils.book_new();
+    
+    // Bill Details Sheet
+    const billDetails = [
+      { 'Field': 'Bill Number', 'Value': bill.bill_number },
+      { 'Field': 'Order Type', 'Value': bill.order_type === 'visit_order' ? 'Visit Order' : 'Direct Order' },
+      { 'Field': 'Bill Date', 'Value': formatDate(bill.bill_date) },
+      { 'Field': 'Due Date', 'Value': formatDate(bill.due_date) },
+      { 'Field': 'Payment Status', 'Value': bill.payment_status },
+      { 'Field': 'Payment Method', 'Value': bill.payment_method || 'Not specified' },
+      { 'Field': 'Customer Name', 'Value': bill.customer_name },
+      { 'Field': 'Customer Phone', 'Value': bill.customer_phone },
+      { 'Field': 'Store Name', 'Value': bill.store_name },
+      { 'Field': 'Store Address', 'Value': bill.store_address },
+      { 'Field': 'Store GST', 'Value': bill.store_gst },
+      { 'Field': 'Subtotal', 'Value': bill.subtotal },
+      { 'Field': 'Discount', 'Value': bill.discount },
+      { 'Field': 'CGST Amount', 'Value': bill.cgst_amount },
+      { 'Field': 'SGST Amount', 'Value': bill.sgst_amount },
+      { 'Field': 'Total GST', 'Value': bill.total_gst },
+      { 'Field': 'Total Amount', 'Value': bill.total_amount },
+      { 'Field': 'Notes', 'Value': bill.notes || 'N/A' }
+    ];
+    const billDetailsSheet = XLSX.utils.json_to_sheet(billDetails);
+    XLSX.utils.book_append_sheet(workbook, billDetailsSheet, 'Bill Details');
+    
+    // Bill Items Sheet
+    const itemsData = billItems.map(item => ({
+      'Product Name': item.product_name || item.name,
+      'Quantity': item.quantity,
+      'Unit Price': item.unit_price || 0,
+      'Sale Price': item.sale_price,
+      'Total': item.total || (item.quantity * item.sale_price)
+    }));
+    const itemsSheet = XLSX.utils.json_to_sheet(itemsData);
+    XLSX.utils.book_append_sheet(workbook, itemsSheet, 'Bill Items');
+    
+    const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
+    const dataBlob = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    saveAs(dataBlob, `Bill-${bill.bill_number}.xlsx`);
+  };
+
+  // Function to export as Word
+  const exportToWord = () => {
+    if (!bill || !billItems) return;
+    
+    let content = `
+      <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+      <head>
+        <meta charset='utf-8'>
+        <title>Bill ${bill.bill_number}</title>
+      </head>
+      <body>
+        <h1>Bill Details</h1>
+        <p><strong>Bill Number:</strong> ${bill.bill_number}</p>
+        <p><strong>Order Type:</strong> ${bill.order_type === 'visit_order' ? 'Visit Order' : 'Direct Order'}</p>
+        <p><strong>Bill Date:</strong> ${formatDate(bill.bill_date)}</p>
+        <p><strong>Due Date:</strong> ${formatDate(bill.due_date)}</p>
+        <p><strong>Payment Status:</strong> ${bill.payment_status}</p>
+        <p><strong>Payment Method:</strong> ${bill.payment_method || 'Not specified'}</p>
+        
+        <h2>Customer Information</h2>
+        <p><strong>Customer Name:</strong> ${bill.customer_name}</p>
+        <p><strong>Customer Phone:</strong> ${bill.customer_phone}</p>
+        
+        <h2>Store Information</h2>
+        <p><strong>Store Name:</strong> ${bill.store_name}</p>
+        <p><strong>Store Address:</strong> ${bill.store_address}</p>
+        <p><strong>Store GST:</strong> ${bill.store_gst}</p>
+        
+        <h2>Bill Items</h2>
+        <table border="1" style="border-collapse: collapse; width: 100%;">
+          <tr>
+            <th>Product Name</th>
+            <th>Quantity</th>
+            <th>Unit Price</th>
+            <th>Sale Price</th>
+            <th>Total</th>
+          </tr>
+    `;
+    
+    billItems.forEach(item => {
+      content += `
+        <tr>
+          <td>${item.product_name || item.name}</td>
+          <td>${item.quantity}</td>
+          <td>${item.unit_price || 0}</td>
+          <td>${item.sale_price}</td>
+          <td>${item.total || (item.quantity * item.sale_price)}</td>
+        </tr>
+      `;
+    });
+    
+    content += `
+        </table>
+        
+        <h2>Summary</h2>
+        <p><strong>Subtotal:</strong> ${bill.subtotal}</p>
+        <p><strong>Discount:</strong> ${bill.discount}</p>
+        <p><strong>CGST Amount:</strong> ${bill.cgst_amount}</p>
+        <p><strong>SGST Amount:</strong> ${bill.sgst_amount}</p>
+        <p><strong>Total GST:</strong> ${bill.total_gst}</p>
+        <p><strong>Total Amount:</strong> ${bill.total_amount}</p>
+        
+        ${bill.notes ? `<h2>Notes</h2><p>${bill.notes}</p>` : ''}
+      </body>
+      </html>
+    `;
+    
+    const blob = new Blob([content], { type: 'application/msword' });
+    saveAs(blob, `Bill-${bill.bill_number}.doc`);
   };
 
   // Function to get bill container style based on print size
@@ -505,18 +630,32 @@ export default function BillPrintPage() {
               <SelectItem value="two-up">2 Bills on A4</SelectItem>
             </SelectContent>
           </Select>
-          <Button
-            variant="outline"
-            onClick={handlePrint}
-          >
-            <Printer className="mr-2 h-4 w-4" /> Print
-          </Button>
-          <Button
-            variant="default"
-            onClick={handleDownloadPDF}
-          >
-            <Download className="mr-2 h-4 w-4" /> Download PDF
-          </Button>
+          <div className="flex gap-2">
+            <Button 
+              variant="outline"
+              onClick={handlePrint}
+            >
+              <Printer className="mr-2 h-4 w-4" /> Print Bill
+            </Button>
+            <Button 
+              variant="outline"
+              onClick={handleDownloadPDF}
+            >
+              <Download className="mr-2 h-4 w-4" /> PDF
+            </Button>
+            <Button 
+              variant="outline"
+              onClick={exportToExcel}
+            >
+              <FileSpreadsheet className="mr-2 h-4 w-4" /> Excel
+            </Button>
+            <Button 
+              variant="outline"
+              onClick={exportToWord}
+            >
+              <FileType className="mr-2 h-4 w-4" /> Word
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -570,16 +709,16 @@ export default function BillPrintPage() {
                 <div className="flex justify-between items-center p-6 bg-gray-50 border-b">
                   <div className="flex-1">
                     <h1 className="text-2xl font-bold text-black">
-                      {bill.company_details?.name || 'ADISHTU LIFE SCIENCE'}
+                      {bill.company_details?.name}
                     </h1>
                     <p className="text-sm text-black mt-1">
-                      {bill.company_details?.address || 'plot no. 52/6, TNHB colony mela anuppanadi, Madurai - 625009, madurai, Tamil Nadu - 625009'}
+                      {bill.company_details?.address}
                     </p>
                     <div className="grid grid-cols-2 gap-x-4 mt-2 text-sm">
-                      <p className="text-black">Tel: {bill.company_details?.phone || '9489741151'}</p>
-                      <p className="text-black">{bill.company_details?.email || 'support@adishtu.com'}</p>
-                      <p className="text-black">GSTIN: {bill.company_details?.gst || '33ACBFA3633N1ZI'}</p>
-                      <p className="text-black">State Code: {bill.company_details?.state_code || '33'}</p>
+                      <p className="text-black">Tel: {bill.company_details?.phone}</p>
+                      <p className="text-black">{bill.company_details?.email}</p>
+                      <p className="text-black">GSTIN: {bill.company_details?.gst}</p>
+                      <p className="text-black">State Code: {bill.company_details?.state_code}</p>
                     </div>
                   </div>
                   <div className="w-24 h-24 relative flex items-center justify-center">
@@ -646,6 +785,9 @@ export default function BillPrintPage() {
                           <th className="py-2 px-3 text-left font-semibold text-black border-b">Description of Goods</th>
                           <th className="py-2 px-3 text-center font-semibold text-black border-b">HSN/SAC</th>
                           <th className="py-2 px-3 text-center font-semibold text-black border-b">Qty</th>
+                          <th className="py-2 px-3 text-right font-semibold text-black border-b">MRP</th>
+                          <th className="py-2 px-3 text-right font-semibold text-black border-b">Sale Price</th>
+                          <th className="py-2 px-3 text-center font-semibold text-black border-b">Discount</th>
                           <th className="py-2 px-3 text-right font-semibold text-black border-b">
                             <div className="text-black">Rate</div>
                             <div className="text-xs font-normal text-black">(Incl. of Tax)</div>
@@ -659,21 +801,37 @@ export default function BillPrintPage() {
                       </thead>
                       <tbody>
                         {billItems && billItems.length > 0 ? (
-                          billItems.map((item, index) => (
-                            <tr key={index} className="border-b hover:bg-gray-50 text-black">
-                              <td className="py-3 px-3 text-black">
-                                <div className="font-medium text-black">{item.name || item.product_name || 'Product'}</div>
-                              </td>
-                              <td className="py-3 px-3 text-center text-black">{"4099"}</td>
-                              <td className="py-3 px-3 text-center text-black">{item.quantity} PCS</td>
-                              <td className="py-3 px-3 text-right text-black">₹{(item.sale_price || 0).toFixed(2)}</td>
-                              <td className="py-3 px-3 text-right text-black">₹{(item.unit_price || (item.sale_price / 1.18) || 0).toFixed(2)}</td>
-                              <td className="py-3 px-3 text-right font-medium text-black">₹{((item.sale_price || 0) * (item.quantity || 0)).toFixed(2)}</td>
-                            </tr>
-                          ))
+                          billItems.map((item, index) => {
+                            const mrp = Number(item.mrp || 0);
+                            const salePrice = Number(item.sale_price || item.sale_price_text || 0);
+                            const discount = Number(item.discount || 0);
+                            const quantity = Number(item.quantity || 0);
+                            
+                            // Business Logic: Discount is applied on Sale Price, not MRP
+                            const basePrice = salePrice || mrp;
+                            const discountAmount = (basePrice * discount) / 100;
+                            const finalPrice = basePrice - discountAmount;
+                            const total = finalPrice * quantity;
+                            
+                            return (
+                              <tr key={index} className="border-b hover:bg-gray-50 text-black">
+                                <td className="py-3 px-3 text-black">
+                                  <div className="font-medium text-black">{item.name || item.product_name || 'Product'}</div>
+                                </td>
+                                <td className="py-3 px-3 text-center text-black">{"4099"}</td>
+                                <td className="py-3 px-3 text-center text-black">{quantity} PCS</td>
+                                <td className="py-3 px-3 text-right text-black">₹{mrp.toFixed(2)}</td>
+                                <td className="py-3 px-3 text-right text-black">₹{basePrice.toFixed(2)}</td>
+                                <td className="py-3 px-3 text-center text-black">{discount}%</td>
+                                <td className="py-3 px-3 text-right text-black">₹{finalPrice.toFixed(2)}</td>
+                                <td className="py-3 px-3 text-right text-black">₹{(finalPrice / 1.18).toFixed(2)}</td>
+                                <td className="py-3 px-3 text-right font-medium text-black">₹{total.toFixed(2)}</td>
+                              </tr>
+                            );
+                          })
                         ) : (
                           <tr>
-                            <td colSpan={6} className="py-4 text-center text-black">
+                            <td colSpan={9} className="py-4 text-center text-black">
                               No items found
                             </td>
                           </tr>
@@ -720,18 +878,18 @@ export default function BillPrintPage() {
                     </p>
                   </div>
                   <div className="text-right">
-                    <h4 className="font-semibold text-sm mb-2 text-black">For {bill.company_details?.name || 'ADISHTU LIFE SCIENCE'}</h4>
+                    <h4 className="font-semibold text-sm mb-2 text-black">For {bill.company_details?.name}</h4>
                     <div className="text-xs text-black">
-                      <p className="mb-1 text-black"><strong className="text-black">Bank:</strong> {bill.company_details?.bank_name || 'Bank Name'}</p>
-                      <p className="mb-1 text-black"><strong className="text-black">A/C:</strong> {bill.company_details?.bank_account || 'Account Number'}</p>
-                      <p className="mb-1 text-black"><strong className="text-black">IFSC:</strong> {bill.company_details?.bank_ifsc || 'IFSC Code'}</p>
+                      <p className="mb-1 text-black"><strong className="text-black">Bank:</strong> {bill.company_details?.bank_name}</p>
+                      <p className="mb-1 text-black"><strong className="text-black">A/C:</strong> {bill.company_details?.bank_account}</p>
+                      <p className="mb-1 text-black"><strong className="text-black">IFSC:</strong> {bill.company_details?.bank_ifsc}</p>
                     </div>
                   </div>
                 </div>
 
                 {/* Footer */}
                 <div className="text-center py-4 bg-gray-50 border-t text-sm text-black mt-auto">
-                  <p className="text-black">Thank you for your business! | {bill.company_details?.website || 'www.adishtu.com'}</p>
+                  <p className="text-black">Thank you for your business! | {bill.company_details?.website}</p>
                 </div>
               </>
             )}

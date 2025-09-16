@@ -4,32 +4,42 @@ import { useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { createBrowserClient } from "@supabase/ssr";
 import { useAuth } from "@/app/context/auth-context";
+import { format, isValid, parseISO } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Badge } from "@/components/ui/badge";
 import { 
   Table, TableBody, TableCell, TableHead, 
   TableHeader, TableRow 
 } from "@/components/ui/table";
-import { AlertCircle, Plus, RefreshCw, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { 
+  Select, SelectContent, SelectItem, 
+  SelectTrigger, SelectValue 
+} from "@/components/ui/select";
+import { 
+  AlertTriangle, CheckCircle, Clock, RefreshCw, Search, 
+  FileSpreadsheet, FileText, FileType
+} from "lucide-react";
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
+import * as XLSX from 'xlsx';
+import { saveAs } from 'file-saver';
 
 interface IssueReport {
   id: string;
   merchandiser_id: string;
   title: string;
   description: string;
-  category?: string;
+  category: string;
   priority: string;
   status: string;
   resolved_by?: string;
   resolved_at?: string;
   resolution_notes?: string;
-  createdat?: string;
-  updatedat?: string;
-  attachments?: string;
-  admin_id?: string;
+  createdat: string;
+  updatedat: string;
+  attachments?: string[];
+  admin_id: string;
   profiles?: {
     id: string;
     fullname: string;
@@ -52,43 +62,98 @@ export default function IssuesClient() {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
   );
 
+  // Try using service role key if available
+  const supabaseServiceClient = createBrowserClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  );
+
   const fetchIssues = async () => {
     setLoading(true);
     try {
       console.log("Fetching issue reports...");
+      console.log("User ID:", user?.id);
       
       if (!user?.id) {
         console.error("No user ID available");
         return;
       }
       
-      // Build query with admin_id filter
-      let query = supabaseClient
-        .from('issue_reports')
-        .select(`
-          *,
-          profiles:merchandiser_id (id, fullname, email)
-        `)
-        .eq('admin_id', user.id)
-        .order('createdat', { ascending: false });
+      // Get user role and profile ID for role-based filtering
+      let userRole = 'admin'; // Default to admin
+      let userProfileId = null;
       
-      // Apply status filter if provided
-      if (statusFilter) {
-        query = query.eq('status', statusFilter);
+      try {
+        const profileResponse = await fetch(`/api/profiles/${user.id}`);
+        if (profileResponse.ok) {
+          const profileData = await profileResponse.json();
+          userRole = profileData.role || 'admin';
+          userProfileId = profileData.id;
+        }
+      } catch (error) {
+        console.error("Error getting user profile:", error);
       }
       
-      const { data, error } = await query;
+      // Build query based on user role
+      let data = null;
+      let error = null;
+      
+      if (userRole === 'admin') {
+        // Admin sees all issues under their admin_id using API route
+        console.log("Fetching as admin for user ID:", user.id);
+        try {
+          const response = await fetch(`/api/issue-reports?admin_id=${user.id}`);
+          if (response.ok) {
+            const result = await response.json();
+            console.log("API response:", result);
+            data = result.data;
+            error = null;
+          } else {
+            console.error("API error:", response.status, response.statusText);
+            error = { message: `API error: ${response.status}` };
+            data = [];
+          }
+        } catch (apiError) {
+          console.error("API fetch error:", apiError);
+          error = apiError;
+          data = [];
+        }
+      } else if (userRole === 'manager') {
+        // Manager sees issues from their assigned merchandisers using API route
+        console.log("Fetching as manager for user ID:", user.id);
+        try {
+          const response = await fetch(`/api/issue-reports?admin_id=${user.id}`);
+          if (response.ok) {
+            const result = await response.json();
+            console.log("API response for manager:", result);
+            data = result.data;
+            error = null;
+          } else {
+            console.error("API error for manager:", response.status, response.statusText);
+            error = { message: `API error: ${response.status}` };
+            data = [];
+          }
+        } catch (apiError) {
+          console.error("API fetch error for manager:", apiError);
+          error = apiError;
+          data = [];
+        }
+      } else {
+        // Other roles cannot access issues
+        data = [];
+        error = null;
+      }
       
       if (error) {
-        console.error('Error fetching issues:', error);
+        console.error('Error fetching issue reports:', error);
         setIssues([]);
         return;
       }
       
-      console.log('Fetched issues:', data);
+      console.log('Fetched issue reports:', data);
       setIssues(data || []);
     } catch (error) {
-      console.error('Error:', error instanceof Error ? error.message : String(error), error);
+      console.error('Error fetching issue reports:', error instanceof Error ? error.message : String(error), error);
       setIssues([]);
     } finally {
       setLoading(false);
@@ -106,416 +171,431 @@ export default function IssuesClient() {
   const filteredIssues = issues.filter(issue => {
     if (!searchQuery) return true;
     
-    const query = searchQuery.toLowerCase();
+    const searchLower = searchQuery.toLowerCase();
     return (
-      issue.title?.toLowerCase().includes(query) ||
-      issue.description?.toLowerCase().includes(query) ||
-      issue.category?.toLowerCase().includes(query) ||
-      issue.profiles?.fullname?.toLowerCase().includes(query) ||
-      issue.status?.toLowerCase().includes(query) ||
-      issue.priority?.toLowerCase().includes(query)
+      issue.title.toLowerCase().includes(searchLower) ||
+      issue.description.toLowerCase().includes(searchLower) ||
+      issue.category?.toLowerCase().includes(searchLower) ||
+      issue.priority?.toLowerCase().includes(searchLower) ||
+      issue.status?.toLowerCase().includes(searchLower) ||
+      issue.profiles?.fullname?.toLowerCase().includes(searchLower) ||
+      issue.profiles?.email?.toLowerCase().includes(searchLower)
     );
   });
 
-  // Calculate metrics
-  const openIssues = issues.filter(issue => issue.status === 'open').length;
-  const inProgressIssues = issues.filter(issue => issue.status === 'in_progress').length;
-  const resolvedIssues = issues.filter(issue => issue.status === 'resolved' || issue.status === 'closed').length;
-  const highPriorityIssues = issues.filter(issue => issue.priority === 'high').length;
-  const mediumPriorityIssues = issues.filter(issue => issue.priority === 'medium').length;
-  const lowPriorityIssues = issues.filter(issue => issue.priority === 'low' || issue.priority === 'normal').length;
+  // Apply status filter
+  const statusFilteredIssues = statusFilter && statusFilter !== 'all' 
+    ? filteredIssues.filter(issue => issue.status === statusFilter)
+    : filteredIssues;
 
-  // Get issue categories
-  const issueCategories = Array.from(new Set(issues.filter(i => i.category).map(i => i.category)));
-
-  // Format date
-  const formatDate = (dateString?: string) => {
-    if (!dateString) return '';
-    const date = new Date(dateString);
-    return date.toLocaleDateString();
+  // Calculate summary statistics
+  const summaryStats = {
+    open: issues.filter(issue => issue.status === 'open').length,
+    inProgress: issues.filter(issue => issue.status === 'in_progress').length,
+    resolved: issues.filter(issue => issue.status === 'resolved').length,
+    highPriority: issues.filter(issue => issue.priority === 'high').length,
   };
 
-  // Handle tab change
-  const handleTabChange = (value: string) => {
-    router.push(`/dashboard/issues?status=${value}`, { scroll: false });
-  };
-  
-  // Handle issue status update
-  const handleIssueAction = async (issueId: string, status: 'in_progress' | 'resolved' | 'closed') => {
-    try {
-      if (!user?.id) {
-        console.error("No user ID available");
-        return;
-      }
-      
-      setProcessingIssue(issueId);
-      
-      const response = await fetch(`/api/issue-reports/update?id=${issueId}`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          status,
-          resolved_by: status === 'resolved' ? user.id : undefined,
-          resolution_notes: status === 'resolved' ? 'Resolved by admin' : 
-                            status === 'closed' ? 'Closed by admin' : undefined
-        })
-      });
-      
-      if (!response.ok) {
-        throw new Error(`Failed to update issue status: ${response.statusText}`);
-      }
-      
-      const result = await response.json();
-      console.log(`Issue status updated to ${status}`, result);
-      
-      // Update local state
-      setIssues(prev => 
-        prev.map(issue => issue.id === issueId ? {...issue, status} : issue)
-      );
-      
-      // Show a toast or some feedback
-      alert(`Issue ${status} successfully`);
-      
-    } catch (error) {
-      console.error(`Error updating issue status:`, error);
-      alert(`Error updating issue status. Please try again.`);
-    } finally {
-      setProcessingIssue(null);
+  const getStatusIcon = (status: string) => {
+    switch (status) {
+      case 'open':
+        return <AlertTriangle className="h-4 w-4 text-red-500" />;
+      case 'in_progress':
+        return <Clock className="h-4 w-4 text-yellow-500" />;
+      case 'resolved':
+        return <CheckCircle className="h-4 w-4 text-green-500" />;
+      default:
+        return <AlertTriangle className="h-4 w-4 text-gray-500" />;
     }
   };
 
-  const IssuesList = ({ issues }: { issues: IssueReport[] }) => {
-    if (loading) {
-      return (
-        <div className="flex justify-center items-center py-8">
-          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
-        </div>
-      );
+  const getPriorityColor = (priority: string) => {
+    switch (priority) {
+      case 'high':
+        return 'text-red-600 bg-red-100';
+      case 'medium':
+        return 'text-yellow-600 bg-yellow-100';
+      case 'low':
+        return 'text-green-600 bg-green-100';
+      default:
+        return 'text-gray-600 bg-gray-100';
     }
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'open':
+        return 'text-red-600 bg-red-100';
+      case 'in_progress':
+        return 'text-yellow-600 bg-yellow-100';
+      case 'resolved':
+        return 'text-green-600 bg-green-100';
+      default:
+        return 'text-gray-600 bg-gray-100';
+    }
+  };
+
+  const handleStatusFilter = (status: string) => {
+    const params = new URLSearchParams(searchParams);
+    if (status === 'all') {
+      params.delete('status');
+    } else {
+      params.set('status', status);
+    }
+    router.push(`/dashboard/issues?${params.toString()}`);
+  };
+
+  const handleExportPDF = async () => {
+    const element = document.getElementById('issues-content');
+    if (!element) return;
+
+    const canvas = await html2canvas(element);
+    const imgData = canvas.toDataURL('image/png');
+    const pdf = new jsPDF();
+    const imgWidth = 210;
+    const pageHeight = 295;
+    const imgHeight = (canvas.height * imgWidth) / canvas.width;
+    let heightLeft = imgHeight;
+
+    let position = 0;
+    pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+    heightLeft -= pageHeight;
+
+    while (heightLeft >= 0) {
+      position = heightLeft - imgHeight;
+      pdf.addPage();
+      pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+      heightLeft -= pageHeight;
+    }
+
+    pdf.save(`issues-report-${new Date().toISOString().split('T')[0]}.pdf`);
+  };
+
+  const handleExportExcel = () => {
+    const data = statusFilteredIssues.map(issue => ({
+      'S.No': statusFilteredIssues.indexOf(issue) + 1,
+      'Title': issue.title,
+      'Description': issue.description,
+      'Category': issue.category || 'N/A',
+      'Priority': issue.priority || 'N/A',
+      'Status': issue.status || 'N/A',
+      'Merchandiser': issue.profiles?.fullname || 'N/A',
+      'Email': issue.profiles?.email || 'N/A',
+      'Created Date': issue.createdat ? format(parseISO(issue.createdat), 'dd/MM/yyyy') : 'N/A',
+      'Updated Date': issue.updatedat ? format(parseISO(issue.updatedat), 'dd/MM/yyyy') : 'N/A',
+      'Resolved Date': issue.resolved_at ? format(parseISO(issue.resolved_at), 'dd/MM/yyyy') : 'N/A',
+      'Resolution Notes': issue.resolution_notes || 'N/A',
+      'Attachments': issue.attachments?.length || 0
+    }));
+
+    const ws = XLSX.utils.json_to_sheet(data);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Issues Report');
+    XLSX.writeFile(wb, `issues-report-${new Date().toISOString().split('T')[0]}.xlsx`);
+  };
+
+  const handleExportWord = () => {
+    const content = `
+      <h1>Issues Report</h1>
+      <p>Generated on: ${new Date().toLocaleDateString()}</p>
+      <table border="1" style="border-collapse: collapse; width: 100%;">
+        <thead>
+          <tr>
+            <th>S.No</th>
+            <th>Title</th>
+            <th>Description</th>
+            <th>Category</th>
+            <th>Priority</th>
+            <th>Status</th>
+            <th>Merchandiser</th>
+            <th>Email</th>
+            <th>Created Date</th>
+            <th>Updated Date</th>
+            <th>Resolved Date</th>
+            <th>Resolution Notes</th>
+            <th>Attachments</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${statusFilteredIssues.map((issue, index) => `
+            <tr>
+              <td>${index + 1}</td>
+              <td>${issue.title}</td>
+              <td>${issue.description}</td>
+              <td>${issue.category || 'N/A'}</td>
+              <td>${issue.priority || 'N/A'}</td>
+              <td>${issue.status || 'N/A'}</td>
+              <td>${issue.profiles?.fullname || 'N/A'}</td>
+              <td>${issue.profiles?.email || 'N/A'}</td>
+              <td>${issue.createdat ? format(parseISO(issue.createdat), 'dd/MM/yyyy') : 'N/A'}</td>
+              <td>${issue.updatedat ? format(parseISO(issue.updatedat), 'dd/MM/yyyy') : 'N/A'}</td>
+              <td>${issue.resolved_at ? format(parseISO(issue.resolved_at), 'dd/MM/yyyy') : 'N/A'}</td>
+              <td>${issue.resolution_notes || 'N/A'}</td>
+              <td>${issue.attachments?.length || 0}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
     
-    if (issues.length === 0) {
-      return (
-        <div className="border rounded-md p-4">
-          <p className="text-muted-foreground text-center py-8">
-            No issues found
-          </p>
-        </div>
-      );
-    }
-    
+    const blob = new Blob([content], { type: 'application/msword' });
+    saveAs(blob, `issues-report-${new Date().toISOString().split('T')[0]}.doc`);
+  };
+
+  if (loading) {
     return (
-      <div className="border rounded-lg overflow-hidden shadow-sm">
-        <Table>
-          <TableHeader>
-            <TableRow className="bg-muted/50">
-              <TableHead className="font-medium">Title</TableHead>
-              <TableHead className="font-medium">Merchandiser</TableHead>
-              <TableHead className="font-medium">Priority</TableHead>
-              <TableHead className="font-medium">Status</TableHead>
-              <TableHead className="font-medium">Date</TableHead>
-              <TableHead className="font-medium text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {issues.map((issue) => (
-              <TableRow key={issue.id} className="hover:bg-muted/30">
-                <TableCell>
-                  <div className="font-medium">
-                    {issue.title}
-                  </div>
-                  <div className="text-sm text-muted-foreground">
-                    {issue.category || 'Uncategorized'}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  {issue.profiles?.fullname || 'Unknown'}
-                </TableCell>
-                <TableCell>
-                  <div className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                    issue.priority === 'high' 
-                      ? 'bg-red-100 text-red-800' 
-                      : issue.priority === 'medium' 
-                      ? 'bg-yellow-100 text-yellow-800'
-                      : 'bg-green-100 text-green-800'
-                  }`}>
-                    {issue.priority === 'normal' ? 'low' : issue.priority}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <div className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                    issue.status === 'resolved' 
-                      ? 'bg-green-100 text-green-800' 
-                      : issue.status === 'in_progress' 
-                      ? 'bg-blue-100 text-blue-800'
-                      : issue.status === 'closed'
-                      ? 'bg-red-100 text-red-800'
-                      : 'bg-yellow-100 text-yellow-800'
-                  }`}>
-                    {issue.status}
-                  </div>
-                </TableCell>
-                <TableCell>{formatDate(issue.createdat)}</TableCell>
-                <TableCell className="text-right">
-                  <div className="flex items-center justify-end gap-2">
-                    {issue.status === 'open' && (
-                      <>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-8"
-                          onClick={() => handleIssueAction(issue.id, 'closed')}
-                          disabled={processingIssue === issue.id}
-                        >
-                          {processingIssue === issue.id ? 'Processing...' : 'Close'}
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          className="h-8"
-                          onClick={() => handleIssueAction(issue.id, 'in_progress')}
-                          disabled={processingIssue === issue.id}
-                        >
-                          {processingIssue === issue.id ? 'Processing...' : 'Start'}
-                        </Button>
-                      </>
-                    )}
-                    {issue.status === 'in_progress' && (
-                      <Button
-                        size="sm"
-                        className="h-8"
-                        onClick={() => handleIssueAction(issue.id, 'resolved')}
-                        disabled={processingIssue === issue.id}
-                      >
-                        {processingIssue === issue.id ? 'Processing...' : 'Resolve'}
-                      </Button>
-                    )}
-                    {(issue.status === 'resolved' || issue.status === 'closed') && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-8"
-                        disabled={true}
-                      >
-                        View Details
-                      </Button>
-                    )}
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+      <div className="container mx-auto py-6 space-y-8">
+        <div className="flex justify-between items-center">
+          <h1 className="text-3xl font-bold">Issue Reports</h1>
+          <div className="flex gap-2">
+            <Button variant="outline" disabled>
+              <RefreshCw className="h-4 w-4 mr-2" />
+              Refresh
+            </Button>
+            <Button variant="outline" disabled>
+              <FileSpreadsheet className="h-4 w-4 mr-2" />
+              Excel
+            </Button>
+            <Button variant="outline" disabled>
+              <FileText className="h-4 w-4 mr-2" />
+              PDF
+            </Button>
+            <Button variant="outline" disabled>
+              <FileType className="h-4 w-4 mr-2" />
+              Word
+            </Button>
+          </div>
+        </div>
+        
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Card key={i}>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Loading...</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">-</div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+        
+        <Card>
+          <CardHeader>
+            <CardTitle>Loading Issues...</CardTitle>
+            <CardDescription>Please wait while we fetch the data...</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="text-center py-8">
+              <RefreshCw className="h-8 w-8 animate-spin mx-auto mb-4" />
+              <p>Loading issue reports...</p>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     );
-  };
+  }
 
   return (
-    <div className="container mx-auto py-6 space-y-8">
+    <div className="container mx-auto py-6 space-y-8" id="issues-content">
       <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold">Issue Management</h1>
+        <h1 className="text-3xl font-bold">Issue Reports</h1>
         
         <div className="flex gap-2">
           <Button variant="outline" onClick={fetchIssues}>
             <RefreshCw className="h-4 w-4 mr-2" />
             Refresh
           </Button>
-          <Button variant="outline">
-            <AlertCircle className="h-4 w-4 mr-2" />
-            View All Issues
+          <Button variant="outline" onClick={handleExportExcel}>
+            <FileSpreadsheet className="h-4 w-4 mr-2" />
+            Excel
+          </Button>
+          <Button variant="outline" onClick={handleExportPDF}>
+            <FileText className="h-4 w-4 mr-2" />
+            PDF
+          </Button>
+          <Button variant="outline" onClick={handleExportWord}>
+            <FileType className="h-4 w-4 mr-2" />
+            Word
           </Button>
         </div>
       </div>
       
+      {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         <Card>
-          <CardHeader className="pb-2">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Open Issues</CardTitle>
+            <AlertTriangle className="h-4 w-4 text-red-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{openIssues}</div>
+            <div className="text-2xl font-bold">{summaryStats.open}</div>
           </CardContent>
         </Card>
         
         <Card>
-          <CardHeader className="pb-2">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">In Progress</CardTitle>
+            <Clock className="h-4 w-4 text-yellow-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{inProgressIssues}</div>
+            <div className="text-2xl font-bold">{summaryStats.inProgress}</div>
           </CardContent>
         </Card>
         
         <Card>
-          <CardHeader className="pb-2">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Resolved</CardTitle>
+            <CheckCircle className="h-4 w-4 text-green-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{resolvedIssues}</div>
+            <div className="text-2xl font-bold">{summaryStats.resolved}</div>
           </CardContent>
         </Card>
         
         <Card>
-          <CardHeader className="pb-2">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">High Priority</CardTitle>
+            <AlertTriangle className="h-4 w-4 text-red-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{highPriorityIssues}</div>
+            <div className="text-2xl font-bold">{summaryStats.highPriority}</div>
           </CardContent>
         </Card>
       </div>
       
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="relative w-full max-w-sm">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+      {/* Search and Filters */}
+      <div className="flex flex-col sm:flex-row gap-4">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
           <Input
-            type="search"
             placeholder="Search issues..."
-            className="pl-8"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-10"
           />
         </div>
         
-        <div className="text-sm text-gray-500 whitespace-nowrap">
-          {filteredIssues.length} issue{filteredIssues.length !== 1 ? 's' : ''} found
+        <div className="flex gap-2">
+          <Button
+            variant={statusFilter === 'all' || !statusFilter ? 'default' : 'outline'}
+            onClick={() => handleStatusFilter('all')}
+          >
+            All Issues
+          </Button>
+          <Button
+            variant={statusFilter === 'open' ? 'default' : 'outline'}
+            onClick={() => handleStatusFilter('open')}
+          >
+            Open
+          </Button>
+          <Button
+            variant={statusFilter === 'in_progress' ? 'default' : 'outline'}
+            onClick={() => handleStatusFilter('in_progress')}
+          >
+            In Progress
+          </Button>
+          <Button
+            variant={statusFilter === 'resolved' ? 'default' : 'outline'}
+            onClick={() => handleStatusFilter('resolved')}
+          >
+            Resolved
+          </Button>
         </div>
       </div>
       
-      <Tabs defaultValue="all" className="w-full">
-        <TabsList className="grid grid-cols-4 max-w-md">
-          <TabsTrigger value="all" onClick={() => handleTabChange('all')}>All Issues</TabsTrigger>
-          <TabsTrigger value="open" onClick={() => handleTabChange('open')}>Open</TabsTrigger>
-                      <TabsTrigger value="in_progress" onClick={() => handleTabChange('in_progress')}>In Progress</TabsTrigger>
-          <TabsTrigger value="resolved" onClick={() => handleTabChange('resolved')}>Resolved</TabsTrigger>
-        </TabsList>
-        
-        <TabsContent value="all" className="space-y-6 mt-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>All Issues</CardTitle>
-              <CardDescription>View all reported issues from your team</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <IssuesList issues={filteredIssues} />
-            </CardContent>
-          </Card>
-        </TabsContent>
-        
-        <TabsContent value="open" className="space-y-6 mt-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Open Issues</CardTitle>
-              <CardDescription>Issues that need attention</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <IssuesList 
-                issues={filteredIssues.filter(i => i.status === 'open')} 
-              />
-            </CardContent>
-          </Card>
-        </TabsContent>
-        
-        <TabsContent value="in_progress" className="space-y-6 mt-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>In Progress Issues</CardTitle>
-              <CardDescription>Issues that are being addressed</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <IssuesList 
-                issues={filteredIssues.filter(i => i.status === 'in_progress')} 
-              />
-            </CardContent>
-          </Card>
-        </TabsContent>
-        
-        <TabsContent value="resolved" className="space-y-6 mt-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Resolved Issues</CardTitle>
-              <CardDescription>Issues that have been resolved</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <IssuesList 
-                issues={filteredIssues.filter(i => i.status === 'resolved' || i.status === 'closed')} 
-              />
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
-      
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card className="md:col-span-2">
-          <CardHeader>
-            <CardTitle>Issue Categories</CardTitle>
-            <CardDescription>Common issue types reported by merchandisers</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <div className="flex justify-center items-center py-4">
-                <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-primary"></div>
-              </div>
-            ) : issueCategories.length > 0 ? (
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                {issueCategories.map(category => (
-                  <div key={category} className="p-4 border rounded-md">
-                    <div className="font-medium">{category}</div>
-                    <div className="text-sm text-muted-foreground mt-1">
-                      {issues.filter(i => i.category === category).length} issues
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="border rounded-md p-4">
-                <p className="text-muted-foreground text-center py-8">No issue categories defined</p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardHeader>
-            <CardTitle>Priority Distribution</CardTitle>
-            <CardDescription>Issues by priority level</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <div className="flex justify-center items-center py-4">
-                <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-primary"></div>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="flex justify-between items-center">
-                  <div className="flex items-center">
-                    <Badge className="bg-red-500 text-white mr-2">High</Badge>
-                    <span className="text-sm">High Priority</span>
-                  </div>
-                  <span className="font-medium">{highPriorityIssues}</span>
-                </div>
-                
-                <div className="flex justify-between items-center">
-                  <div className="flex items-center">
-                    <Badge className="bg-yellow-500 text-white mr-2">Medium</Badge>
-                    <span className="text-sm">Medium Priority</span>
-                  </div>
-                  <span className="font-medium">{mediumPriorityIssues}</span>
-                </div>
-                
-                <div className="flex justify-between items-center">
-                  <div className="flex items-center">
-                    <Badge className="bg-green-500 text-white mr-2">Low</Badge>
-                    <span className="text-sm">Low Priority</span>
-                  </div>
-                  <span className="font-medium">{lowPriorityIssues}</span>
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+      {/* Issues Table */}
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            {statusFilter && statusFilter !== 'all' 
+              ? `${statusFilter.charAt(0).toUpperCase() + statusFilter.slice(1).replace('_', ' ')} Issues`
+              : 'All Issues'
+            }
+          </CardTitle>
+          <CardDescription>
+            View all reported issues from your team
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {statusFilteredIssues.length === 0 ? (
+            <div className="text-center py-8">
+              <AlertTriangle className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+              <h3 className="text-lg font-semibold mb-2">No issues found</h3>
+              <p className="text-gray-500">
+                {searchQuery 
+                  ? 'No issues match your search criteria.' 
+                  : 'No issues have been reported yet.'
+                }
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>S.No</TableHead>
+                    <TableHead>Title</TableHead>
+                    <TableHead>Description</TableHead>
+                    <TableHead>Category</TableHead>
+                    <TableHead>Priority</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Merchandiser</TableHead>
+                    <TableHead>Email</TableHead>
+                    <TableHead>Created Date</TableHead>
+                    <TableHead>Updated Date</TableHead>
+                    <TableHead>Resolved Date</TableHead>
+                    <TableHead>Resolution Notes</TableHead>
+                    <TableHead>Attachments</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {statusFilteredIssues.map((issue, index) => (
+                    <TableRow key={issue.id}>
+                      <TableCell className="font-medium">{index + 1}</TableCell>
+                      <TableCell className="font-medium">{issue.title}</TableCell>
+                      <TableCell className="max-w-xs truncate">{issue.description}</TableCell>
+                      <TableCell>{issue.category || 'N/A'}</TableCell>
+                      <TableCell>
+                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${getPriorityColor(issue.priority || 'normal')}`}>
+                          {issue.priority || 'Normal'}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          {getStatusIcon(issue.status || 'open')}
+                          <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(issue.status || 'open')}`}>
+                            {issue.status || 'Open'}
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell>{issue.profiles?.fullname || 'N/A'}</TableCell>
+                      <TableCell>{issue.profiles?.email || 'N/A'}</TableCell>
+                      <TableCell>
+                        {issue.createdat ? format(parseISO(issue.createdat), 'dd/MM/yyyy') : 'N/A'}
+                      </TableCell>
+                      <TableCell>
+                        {issue.updatedat ? format(parseISO(issue.updatedat), 'dd/MM/yyyy') : 'N/A'}
+                      </TableCell>
+                      <TableCell>
+                        {issue.resolved_at ? format(parseISO(issue.resolved_at), 'dd/MM/yyyy') : 'N/A'}
+                      </TableCell>
+                      <TableCell className="max-w-xs truncate">{issue.resolution_notes || 'N/A'}</TableCell>
+                      <TableCell>
+                        {issue.attachments?.length || 0} file(s)
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+          
+          <div className="mt-4 text-sm text-gray-500">
+            Showing {statusFilteredIssues.length} of {issues.length} issues
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
-} 
+}

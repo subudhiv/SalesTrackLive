@@ -12,8 +12,12 @@ import {
   Table, TableBody, TableCell, TableHead, 
   TableHeader, TableRow 
 } from "@/components/ui/table";
-import { FileSpreadsheet, Plus, RefreshCw, Search } from "lucide-react";
+import { FileSpreadsheet, Plus, RefreshCw, Search, FileText, FileType } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
+import * as XLSX from 'xlsx';
+import { saveAs } from 'file-saver';
 
 interface Expense {
   id: string;
@@ -62,23 +66,90 @@ export default function ExpensesClient() {
         return;
       }
       
-      // Build query with admin_id filter
-      let query = supabaseClient
-        .from('expenses')
-        .select(`
-          *,
-          merchandisers:merchandiser_id (id, fullname, email),
-          expense_categories:category_id (id, name, description)
-        `)
-        .eq('admin_id', user.id)
-        .order('date', { ascending: false });
+      // Get user role and profile ID for role-based filtering
+      let userRole = 'admin'; // Default to admin
+      let userProfileId = null;
       
-      // Apply status filter if provided
-      if (statusFilter) {
-        query = query.eq('status', statusFilter);
+      try {
+        const profileResponse = await fetch(`/api/profiles/${user.id}`);
+        if (profileResponse.ok) {
+          const profileData = await profileResponse.json();
+          userRole = profileData.role || 'admin';
+          userProfileId = profileData.id;
+        }
+      } catch (error) {
+        console.error("Error getting user profile:", error);
       }
       
-      const { data, error } = await query;
+      // Build query based on user role
+      let query;
+      let data = null;
+      let error = null;
+      
+      if (userRole === 'admin') {
+        // Admin sees all expenses under their admin_id
+        query = supabaseClient
+          .from('expenses')
+          .select(`
+            *,
+            merchandisers:merchandiser_id (id, fullname, email),
+            expense_categories:category_id (id, name, description)
+          `)
+          .eq('admin_id', user.id)
+          .order('date', { ascending: false });
+        
+        // Apply status filter if provided
+        if (statusFilter) {
+          query = query.eq('status', statusFilter);
+        }
+        
+        const result = await query;
+        data = result.data;
+        error = result.error;
+      } else if (userRole === 'manager') {
+        // Manager sees expenses from their assigned merchandisers
+        if (userProfileId) {
+          const { data: managedMerchandisers } = await supabaseClient
+            .from('manager_managed_merchandisers')
+            .select('merchandiser_id')
+            .eq('manager_id', userProfileId);
+          
+          if (managedMerchandisers && managedMerchandisers.length > 0) {
+            const merchandiserIds = managedMerchandisers.map(mm => mm.merchandiser_id);
+            
+            query = supabaseClient
+              .from('expenses')
+              .select(`
+                *,
+                merchandisers:merchandiser_id (id, fullname, email),
+                expense_categories:category_id (id, name, description)
+              `)
+              .in('merchandiser_id', merchandiserIds)
+              .order('date', { ascending: false });
+            
+            // Apply status filter if provided
+            if (statusFilter) {
+              query = query.eq('status', statusFilter);
+            }
+            
+            const result = await query;
+            data = result.data;
+            error = result.error;
+          } else {
+            // No merchandisers assigned, return empty result
+            data = [];
+            error = null;
+          }
+        } else {
+          // No profile ID, return empty result
+          data = [];
+          error = null;
+        }
+      } else {
+        // Other roles cannot access expenses
+        data = [];
+        error = null;
+      }
       
       if (error) {
         console.error('Error fetching expenses:', error);
@@ -172,6 +243,7 @@ export default function ExpensesClient() {
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/50">
+              <TableHead className="font-medium">S.No</TableHead>
               <TableHead className="font-medium">Merchandiser</TableHead>
               <TableHead className="font-medium">Date</TableHead>
               <TableHead className="font-medium">Category</TableHead>
@@ -182,8 +254,9 @@ export default function ExpensesClient() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {expenses.map((expense) => (
+            {expenses.map((expense, index) => (
               <TableRow key={expense.id} className="hover:bg-muted/30">
+                <TableCell className="font-medium text-center">{index + 1}</TableCell>
                 <TableCell>
                   <div className="font-medium">
                     {expense.merchandisers?.fullname || 'Unknown'}
@@ -281,8 +354,113 @@ export default function ExpensesClient() {
     }
   };
 
+  // Export functions
+  const exportToExcel = () => {
+    const workbook = XLSX.utils.book_new();
+    
+    // All Expenses Sheet
+    const allExpensesData = expenses.map(expense => ({
+      'Merchandiser': expense.merchandisers?.fullname || 'Unknown',
+      'Date': formatDate(expense.date),
+      'Category': expense.expense_categories?.name || 'Uncategorized',
+      'Description': expense.description,
+      'Amount': expense.amount,
+      'Status': expense.status,
+      'Created At': expense.createdat ? formatDate(expense.createdat) : 'N/A'
+    }));
+    const allExpensesSheet = XLSX.utils.json_to_sheet(allExpensesData);
+    XLSX.utils.book_append_sheet(workbook, allExpensesSheet, 'All Expenses');
+    
+    // Summary Sheet
+    const summaryData = [
+      { 'Metric': 'Total Expenses', 'Value': formatCurrency(totalExpenses) },
+      { 'Metric': 'Pending Count', 'Value': pendingCount },
+      { 'Metric': 'Approved Amount', 'Value': formatCurrency(approvedAmount) },
+      { 'Metric': 'Rejected Amount', 'Value': formatCurrency(rejectedAmount) },
+      { 'Metric': 'Total Records', 'Value': expenses.length }
+    ];
+    const summarySheet = XLSX.utils.json_to_sheet(summaryData);
+    XLSX.utils.book_append_sheet(workbook, summarySheet, 'Summary');
+    
+    const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
+    const dataBlob = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    saveAs(dataBlob, `expenses-report-${new Date().toISOString().split('T')[0]}.xlsx`);
+  };
+
+  const exportToPDF = async () => {
+    const element = document.getElementById('expenses-content');
+    if (!element) return;
+    
+    const canvas = await html2canvas(element, {
+      scale: 2,
+      useCORS: true,
+      allowTaint: true
+    });
+    
+    const imgData = canvas.toDataURL('image/png');
+    const pdf = new jsPDF('p', 'mm', 'a4');
+    const imgWidth = 210;
+    const pageHeight = 295;
+    const imgHeight = (canvas.height * imgWidth) / canvas.width;
+    let heightLeft = imgHeight;
+    let position = 0;
+    
+    pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+    heightLeft -= pageHeight;
+    
+    while (heightLeft >= 0) {
+      position = heightLeft - imgHeight;
+      pdf.addPage();
+      pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+      heightLeft -= pageHeight;
+    }
+    
+    pdf.save(`expenses-report-${new Date().toISOString().split('T')[0]}.pdf`);
+  };
+
+  const exportToWord = () => {
+    let content = `
+      <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+      <head>
+        <meta charset='utf-8'>
+        <title>Expenses Report</title>
+      </head>
+      <body>
+        <h1>Expense Approvals Report</h1>
+        <p>Generated on: ${new Date().toLocaleDateString()}</p>
+        
+        <h2>Summary</h2>
+        <ul>
+          <li>Total Expenses: ${formatCurrency(totalExpenses)}</li>
+          <li>Pending Approval: ${pendingCount}</li>
+          <li>Approved Amount: ${formatCurrency(approvedAmount)}</li>
+          <li>Rejected Amount: ${formatCurrency(rejectedAmount)}</li>
+          <li>Total Records: ${expenses.length}</li>
+        </ul>
+        
+        <h2>Expense Details</h2>
+    `;
+    
+    expenses.forEach(expense => {
+      content += `
+        <h3>${expense.merchandisers?.fullname || 'Unknown'}</h3>
+        <p><strong>Date:</strong> ${formatDate(expense.date)}</p>
+        <p><strong>Category:</strong> ${expense.expense_categories?.name || 'Uncategorized'}</p>
+        <p><strong>Description:</strong> ${expense.description}</p>
+        <p><strong>Amount:</strong> ${formatCurrency(expense.amount)}</p>
+        <p><strong>Status:</strong> ${expense.status}</p>
+        <hr>
+      `;
+    });
+    
+    content += `</body></html>`;
+    
+    const blob = new Blob([content], { type: 'application/msword' });
+    saveAs(blob, `expenses-report-${new Date().toISOString().split('T')[0]}.doc`);
+  };
+
   return (
-    <div className="container mx-auto py-6 space-y-8">
+    <div className="container mx-auto py-6 space-y-8" id="expenses-content">
       <div className="flex justify-between items-center">
         <h1 className="text-3xl font-bold">Expense Approvals</h1>
         
@@ -291,9 +469,17 @@ export default function ExpensesClient() {
             <RefreshCw className="h-4 w-4 mr-2" />
             Refresh
           </Button>
-          <Button variant="outline">
+          <Button variant="outline" onClick={exportToExcel}>
             <FileSpreadsheet className="h-4 w-4 mr-2" />
-            Export Report
+            Excel
+          </Button>
+          <Button variant="outline" onClick={exportToPDF}>
+            <FileText className="h-4 w-4 mr-2" />
+            PDF
+          </Button>
+          <Button variant="outline" onClick={exportToWord}>
+            <FileType className="h-4 w-4 mr-2" />
+            Word
           </Button>
         </div>
       </div>

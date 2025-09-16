@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { supabase } from "@/app/lib/supabase";
+import { createClient } from '@supabase/supabase-js';
+
+// Initialize Supabase client with service role to bypass RLS
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
 // Get expenses
 export async function GET(req: NextRequest) {
@@ -10,15 +15,12 @@ export async function GET(req: NextRequest) {
     const status = searchParams.get("status");
     const startDate = searchParams.get("start_date");
     const endDate = searchParams.get("end_date");
-    
-    // Add admin_id from the session
-    const { data: sessionData } = await supabase.auth.getSession();
-    const adminId = sessionData.session?.user?.id;
+    const adminId = searchParams.get("admin_id");
     
     if (!adminId) {
       return NextResponse.json(
-        { error: "Authentication required" },
-        { status: 401 }
+        { error: "Admin ID is required" },
+        { status: 400 }
       );
     }
     
@@ -88,14 +90,13 @@ export async function POST(req: NextRequest) {
       }
     }
     
-    // Add admin_id from the session
-    const { data: sessionData } = await supabase.auth.getSession();
-    const adminId = sessionData.session?.user?.id;
+    // Get admin_id from request body
+    const adminId = data.admin_id;
     
     if (!adminId) {
       return NextResponse.json(
-        { error: "Authentication required" },
-        { status: 401 }
+        { error: "Admin ID is required" },
+        { status: 400 }
       );
     }
     

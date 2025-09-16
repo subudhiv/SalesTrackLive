@@ -84,15 +84,75 @@ export default function FieldForceClient() {
         return;
       }
       
-      const { data, error } = await supabaseClient
-        .from('merchandiser_status')
-        .select(`
-          *,
-          profiles:merchandiser_id (id, fullname, email, phone)
-        `)
-        .eq('admin_id', user.id)
-        .eq('is_active', true)
-        .limit(20);
+      // Get user role and profile ID for role-based filtering
+      let userRole = 'admin'; // Default to admin
+      let userProfileId = null;
+      
+      try {
+        const profileResponse = await fetch(`/api/profiles/${user.id}`);
+        if (profileResponse.ok) {
+          const profileData = await profileResponse.json();
+          userRole = profileData.role || 'admin';
+          userProfileId = profileData.id;
+        }
+      } catch (error) {
+        console.error("Error getting user profile:", error);
+      }
+      
+      // Fetch data based on user role
+      let data = null;
+      let error = null;
+      
+      if (userRole === 'admin') {
+        // Admin sees all merchandiser statuses under their admin_id
+        const result = await supabaseClient
+          .from('merchandiser_status')
+          .select(`
+            *,
+            profiles:merchandiser_id (id, fullname, email, phone)
+          `)
+          .eq('admin_id', user.id)
+          .eq('is_active', true)
+          .limit(20);
+        data = result.data;
+        error = result.error;
+      } else if (userRole === 'manager') {
+        // Manager sees statuses from their assigned merchandisers
+        if (userProfileId) {
+          const { data: managedMerchandisers } = await supabaseClient
+            .from('manager_managed_merchandisers')
+            .select('merchandiser_id')
+            .eq('manager_id', userProfileId);
+          
+          if (managedMerchandisers && managedMerchandisers.length > 0) {
+            const merchandiserIds = managedMerchandisers.map(mm => mm.merchandiser_id);
+            
+            const result = await supabaseClient
+              .from('merchandiser_status')
+              .select(`
+                *,
+                profiles:merchandiser_id (id, fullname, email, phone)
+              `)
+              .in('merchandiser_id', merchandiserIds)
+              .eq('is_active', true)
+              .limit(20);
+            data = result.data;
+            error = result.error;
+          } else {
+            // No merchandisers assigned, return empty result
+            data = [];
+            error = null;
+          }
+        } else {
+          // No profile ID, return empty result
+          data = [];
+          error = null;
+        }
+      } else {
+        // Other roles cannot access field force data
+        data = [];
+        error = null;
+      }
       
       if (error) {
         console.error('Error fetching merchandiser statuses:', error);

@@ -282,7 +282,7 @@ export default function AuthPage() {
     return (
       <div className="flex items-center justify-center min-h-screen bg-gray-50">
         <div className="w-full max-w-md p-4">
-          <h1 className="text-3xl font-bold text-center mb-10">Adishtu Sales App</h1>
+          <h1 className="text-3xl font-bold text-center mb-10">SalesTrackLive</h1>
           
           <Card>
             <CardHeader>
@@ -346,7 +346,7 @@ export default function AuthPage() {
     <div className="flex items-center justify-center min-h-screen bg-gray-50">
       <div className="w-full max-w-md p-4">
         <div className="text-center mb-10">
-          <h1 className="text-3xl font-bold">Adishtu Sales App</h1>
+          <h1 className="text-3xl font-bold">SalesTrackLive</h1>
           <p className="text-gray-500 mt-2">Sign in to access your dashboard</p>
         </div>
         

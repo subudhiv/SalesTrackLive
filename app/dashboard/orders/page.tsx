@@ -121,6 +121,10 @@ export default function OrdersPage() {
     to: undefined
   });
   const [paymentFilter, setPaymentFilter] = useState<string>("all");
+  const [merchandiserFilter, setMerchandiserFilter] = useState<string>("all");
+  const [managerFilter, setManagerFilter] = useState<string>("all");
+  const [merchandisers, setMerchandisers] = useState<any[]>([]);
+  const [managers, setManagers] = useState<any[]>([]);
   const [billIds, setBillIds] = useState<{[key: string]: string}>({});
   const { user } = useAuth();
   
@@ -129,6 +133,72 @@ export default function OrdersPage() {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
   );
   
+  // Function to fetch merchandisers and managers for filters
+  const fetchFilters = async () => {
+    try {
+      if (!user?.id) return;
+      
+      // Get user role and profile ID for role-based filtering
+      let userRole = 'admin';
+      let userProfileId = null;
+      
+      try {
+        const profileResponse = await fetch(`/api/profiles/${user.id}`);
+        if (profileResponse.ok) {
+          const profileData = await profileResponse.json();
+          userRole = profileData.role || 'admin';
+          userProfileId = profileData.id;
+        }
+      } catch (error) {
+        console.error("Error getting user profile:", error);
+      }
+      
+      if (userRole === 'admin') {
+        // Admin sees all merchandisers and managers under their admin_id
+        const [merchandisersResult, managersResult] = await Promise.all([
+          supabaseClient
+            .from('profiles')
+            .select('id, fullname, email')
+            .eq('role', 'merchandiser')
+            .eq('admin_id', user.id)
+            .order('fullname'),
+          supabaseClient
+            .from('profiles')
+            .select('id, fullname, email')
+            .eq('role', 'manager')
+            .eq('admin_id', user.id)
+            .order('fullname')
+        ]);
+        
+        setMerchandisers(merchandisersResult.data || []);
+        setManagers(managersResult.data || []);
+      } else if (userRole === 'manager') {
+        // Manager sees only their assigned merchandisers and themselves
+        if (userProfileId) {
+          const { data: managedMerchandisers } = await supabaseClient
+            .from('manager_managed_merchandisers')
+            .select('merchandiser_id')
+            .eq('manager_id', userProfileId);
+          
+          if (managedMerchandisers && managedMerchandisers.length > 0) {
+            const merchandiserIds = managedMerchandisers.map(mm => mm.merchandiser_id);
+            
+            const { data: merchandisersData } = await supabaseClient
+              .from('profiles')
+              .select('id, fullname, email')
+              .in('id', merchandiserIds)
+              .order('fullname');
+            
+            setMerchandisers(merchandisersData || []);
+            setManagers([{ id: userProfileId, fullname: 'My Team', email: '' }]);
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching filters:', error);
+    }
+  };
+
   // Function to fetch orders that can be called at any time
   const fetchOrders = async () => {
     setIsLoading(true);
@@ -140,12 +210,89 @@ export default function OrdersPage() {
         return;
       }
       
-      // Fetch orders with admin_id filter
-      const { data, error } = await supabaseClient
-        .from('orders')
-        .select('*, order_items(*)')
-        .eq('admin_id', user.id)
-        .order('createdat', { ascending: false });
+      // Get user role and profile ID for role-based filtering
+      let userRole = 'admin'; // Default to admin
+      let userProfileId = null;
+      
+      try {
+        const profileResponse = await fetch(`/api/profiles/${user.id}`);
+        if (profileResponse.ok) {
+          const profileData = await profileResponse.json();
+          userRole = profileData.role || 'admin';
+          userProfileId = profileData.id;
+        }
+      } catch (error) {
+        console.error("Error getting user profile:", error);
+      }
+      
+      // Fetch orders based on user role
+      let data = null;
+      let error = null;
+      
+      if (userRole === 'admin') {
+        // Admin sees all orders under their admin_id
+        const result = await supabaseClient
+          .from('orders')
+          .select(`
+            *,
+            stores:store_id (
+              id,
+              name,
+              address,
+              city,
+              state
+            ),
+            profiles:merchandiser_id (
+              id,
+              fullname,
+              email
+            )
+          `)
+          .eq('admin_id', user.id)
+          .order('createdat', { ascending: false });
+        data = result.data;
+        error = result.error;
+      } else if (userRole === 'manager') {
+        // Manager sees orders from their assigned merchandisers
+        if (userProfileId) {
+          const { data: managedMerchandisers } = await supabaseClient
+            .from('manager_managed_merchandisers')
+            .select('merchandiser_id')
+            .eq('manager_id', userProfileId);
+          
+          if (managedMerchandisers && managedMerchandisers.length > 0) {
+            const merchandiserIds = managedMerchandisers.map(mm => mm.merchandiser_id);
+            
+            // Get orders from these merchandisers
+            const result = await supabaseClient
+              .from('orders')
+              .select(`
+                *,
+                stores:store_id (
+                  id,
+                  name,
+                  address,
+                  city,
+                  state
+                ),
+                profiles:merchandiser_id (
+                  id,
+                  fullname,
+                  email
+                )
+              `)
+              .in('merchandiser_id', merchandiserIds)
+              .eq('admin_id', user.id)
+              .order('createdat', { ascending: false });
+            data = result.data;
+            error = result.error;
+          }
+        }
+      } else {
+        // Other roles cannot access orders
+        data = [];
+        error = null;
+      }
       
       if (error) {
         console.error('Error fetching orders:', error);
@@ -158,8 +305,8 @@ export default function OrdersPage() {
       const updatedOrders = data?.map(order => {
         let calculatedTotal = 0;
         
-        // Calculate total from order_items if available
-        if (order.order_items && order.order_items.length > 0) {
+        // Calculate total from order_items if available (order_items is JSONB)
+        if (order.order_items && Array.isArray(order.order_items) && order.order_items.length > 0) {
           calculatedTotal = order.order_items.reduce((sum: number, item: any) => {
             // Use sale_price which includes tax
             return sum + ((item.sale_price || 0) * (item.quantity || 0));
@@ -170,7 +317,7 @@ export default function OrdersPage() {
         const updatedOrder = {
           ...order,
           // Use calculated total if available, otherwise use existing total
-          total: calculatedTotal > 0 ? calculatedTotal : order.total || order.totalamount || 0
+          total: calculatedTotal > 0 ? calculatedTotal : order.total_amount || order.totalamount || 0
         };
         
         // Ensure delivered status if paid
@@ -181,12 +328,49 @@ export default function OrdersPage() {
         return updatedOrder;
       });
       
-      console.log('Fetched orders:', updatedOrders);
-      setOrders(updatedOrders || []);
+      // Apply filters
+      let filteredData = updatedOrders || [];
+      
+      // Apply merchandiser filter
+      if (merchandiserFilter && merchandiserFilter !== 'all') {
+        filteredData = filteredData.filter(order => {
+          // For orders from visits, check merchandiserid
+          if (order.merchandiserid) {
+            return order.merchandiserid === merchandiserFilter;
+          }
+          // For direct orders, we need to check if we can determine the merchandiser
+          // This might need adjustment based on your data structure
+          return true;
+        });
+      }
+      
+      // Apply manager filter
+      if (managerFilter && managerFilter !== 'all') {
+        if (managerFilter === 'my-team') {
+          // Filter to show only orders from merchandisers managed by current user
+          // This is already handled by the role-based filtering above
+        } else {
+          // For admin users, filter by specific manager's team
+          const { data: managedMerchandisers } = await supabaseClient
+            .from('manager_managed_merchandisers')
+            .select('merchandiser_id')
+            .eq('manager_id', managerFilter);
+          
+          if (managedMerchandisers && managedMerchandisers.length > 0) {
+            const merchandiserIds = managedMerchandisers.map(mm => mm.merchandiser_id);
+            filteredData = filteredData.filter(order => 
+              order.merchandiserid && merchandiserIds.includes(order.merchandiserid)
+            );
+          }
+        }
+      }
+      
+      console.log('Filtered orders:', filteredData);
+      setOrders(filteredData);
       
       // Fetch bill IDs for these orders
-      if (updatedOrders && updatedOrders.length > 0) {
-        const orderIds = updatedOrders.map(order => order.id);
+      if (filteredData && filteredData.length > 0) {
+        const orderIds = filteredData.map(order => order.id);
         await fetchBillIds(orderIds);
       }
     } catch (error) {
@@ -224,9 +408,17 @@ export default function OrdersPage() {
   // Fetch orders when component mounts
   useEffect(() => {
     if (user) {
+      fetchFilters();
       fetchOrders();
     }
   }, [user]);
+  
+  // Fetch orders when filters change
+  useEffect(() => {
+    if (user && (merchandiserFilter !== 'all' || managerFilter !== 'all')) {
+      fetchOrders();
+    }
+  }, [merchandiserFilter, managerFilter]);
   
   // Filter orders by search query
   const filteredBySearch = orders.filter(order => {
@@ -235,7 +427,7 @@ export default function OrdersPage() {
     const query = searchQuery.toLowerCase();
     return (
       order.id?.toLowerCase().includes(query) ||
-      order.store_name?.toLowerCase().includes(query) ||
+      order.stores?.name?.toLowerCase().includes(query) ||
       order.status?.toLowerCase().includes(query) ||
       order.payment_method?.toLowerCase().includes(query)
     );
@@ -446,19 +638,217 @@ export default function OrdersPage() {
                 </DropdownMenuRadioGroup>
               </DropdownMenuContent>
             </DropdownMenu>
+            
+            {/* Merchandiser Filter */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline">
+                  <Search className="mr-2 h-4 w-4" />
+                  Merchandiser: {merchandiserFilter === 'all' ? 'All' : merchandisers.find(m => m.id === merchandiserFilter)?.fullname || 'Unknown'}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent>
+                <DropdownMenuRadioGroup value={merchandiserFilter} onValueChange={setMerchandiserFilter}>
+                  <DropdownMenuRadioItem value="all">All Merchandisers</DropdownMenuRadioItem>
+                  {merchandisers.map((merchandiser) => (
+                    <DropdownMenuRadioItem key={merchandiser.id} value={merchandiser.id}>
+                      {merchandiser.fullname}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            
+            {/* Manager Filter */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline">
+                  <Search className="mr-2 h-4 w-4" />
+                  Manager: {managerFilter === 'all' ? 'All' : managers.find(m => m.id === managerFilter)?.fullname || 'Unknown'}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent>
+                <DropdownMenuRadioGroup value={managerFilter} onValueChange={setManagerFilter}>
+                  <DropdownMenuRadioItem value="all">All Managers</DropdownMenuRadioItem>
+                  {managers.map((manager) => (
+                    <DropdownMenuRadioItem key={manager.id} value={manager.id}>
+                      {manager.fullname}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            
+            {/* Clear Filters Button */}
+            {(merchandiserFilter !== 'all' || managerFilter !== 'all' || paymentFilter !== 'all' || searchQuery || dateRange?.from) && (
+              <Button 
+                variant="outline" 
+                onClick={() => {
+                  setMerchandiserFilter('all');
+                  setManagerFilter('all');
+                  setPaymentFilter('all');
+                  setSearchQuery('');
+                  setDateRange({ from: undefined, to: undefined });
+                }}
+                className="text-red-600 hover:text-red-700"
+              >
+                <XCircle className="mr-2 h-4 w-4" />
+                Clear Filters
+              </Button>
+            )}
           </div>
         </div>
         
         <TabsContent value="all" className="mt-4">
+          {/* Filter Summary */}
+          {(merchandiserFilter !== 'all' || managerFilter !== 'all' || paymentFilter !== 'all' || searchQuery || dateRange?.from) && (
+            <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+              <div className="flex items-center gap-2 text-sm text-blue-800">
+                <span className="font-medium">Active Filters:</span>
+                {merchandiserFilter !== 'all' && (
+                  <span className="px-2 py-1 bg-blue-100 rounded">
+                    Merchandiser: {merchandisers.find(m => m.id === merchandiserFilter)?.fullname || 'Unknown'}
+                  </span>
+                )}
+                {managerFilter !== 'all' && (
+                  <span className="px-2 py-1 bg-blue-100 rounded">
+                    Manager: {managers.find(m => m.id === managerFilter)?.fullname || 'Unknown'}
+                  </span>
+                )}
+                {paymentFilter !== 'all' && (
+                  <span className="px-2 py-1 bg-blue-100 rounded">
+                    Payment: {paymentFilter}
+                  </span>
+                )}
+                {searchQuery && (
+                  <span className="px-2 py-1 bg-blue-100 rounded">
+                    Search: "{searchQuery}"
+                  </span>
+                )}
+                {dateRange?.from && (
+                  <span className="px-2 py-1 bg-blue-100 rounded">
+                    Date: {format(dateRange.from, "MMM dd, yyyy")}
+                    {dateRange.to && ` - ${format(dateRange.to, "MMM dd, yyyy")}`}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+          
           {renderOrdersTable(displayedOrders, isLoading, billIds)}
         </TabsContent>
         <TabsContent value="pending" className="mt-4">
+          {/* Filter Summary */}
+          {(merchandiserFilter !== 'all' || managerFilter !== 'all' || paymentFilter !== 'all' || searchQuery || dateRange?.from) && (
+            <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+              <div className="flex items-center gap-2 text-sm text-blue-800">
+                <span className="font-medium">Active Filters:</span>
+                {merchandiserFilter !== 'all' && (
+                  <span className="px-2 py-1 bg-blue-100 rounded">
+                    Merchandiser: {merchandisers.find(m => m.id === merchandiserFilter)?.fullname || 'Unknown'}
+                  </span>
+                )}
+                {managerFilter !== 'all' && (
+                  <span className="px-2 py-1 bg-blue-100 rounded">
+                    Manager: {managers.find(m => m.id === managerFilter)?.fullname || 'Unknown'}
+                  </span>
+                )}
+                {paymentFilter !== 'all' && (
+                  <span className="px-2 py-1 bg-blue-100 rounded">
+                    Payment: {paymentFilter}
+                  </span>
+                )}
+                {searchQuery && (
+                  <span className="px-2 py-1 bg-blue-100 rounded">
+                    Search: "{searchQuery}"
+                  </span>
+                )}
+                {dateRange?.from && (
+                  <span className="px-2 py-1 bg-blue-100 rounded">
+                    Date: {format(dateRange.from, "MMM dd, yyyy")}
+                    {dateRange.to && ` - ${format(dateRange.to, "MMM dd, yyyy")}`}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+          
           {renderOrdersTable(displayedOrders, isLoading, billIds)}
         </TabsContent>
         <TabsContent value="delivered" className="mt-4">
+          {/* Filter Summary */}
+          {(merchandiserFilter !== 'all' || managerFilter !== 'all' || paymentFilter !== 'all' || searchQuery || dateRange?.from) && (
+            <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+              <div className="flex items-center gap-2 text-sm text-blue-800">
+                <span className="font-medium">Active Filters:</span>
+                {merchandiserFilter !== 'all' && (
+                  <span className="px-2 py-1 bg-blue-100 rounded">
+                    Merchandiser: {merchandisers.find(m => m.id === merchandiserFilter)?.fullname || 'Unknown'}
+                  </span>
+                )}
+                {managerFilter !== 'all' && (
+                  <span className="px-2 py-1 bg-blue-100 rounded">
+                    Manager: {managers.find(m => m.id === managerFilter)?.fullname || 'Unknown'}
+                  </span>
+                )}
+                {paymentFilter !== 'all' && (
+                  <span className="px-2 py-1 bg-blue-100 rounded">
+                    Payment: {paymentFilter}
+                  </span>
+                )}
+                {searchQuery && (
+                  <span className="px-2 py-1 bg-blue-100 rounded">
+                    Search: "{searchQuery}"
+                  </span>
+                )}
+                {dateRange?.from && (
+                  <span className="px-2 py-1 bg-blue-100 rounded">
+                    Date: {format(dateRange.from, "MMM dd, yyyy")}
+                    {dateRange.to && ` - ${format(dateRange.to, "MMM dd, yyyy")}`}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+          
           {renderOrdersTable(displayedOrders, isLoading, billIds)}
         </TabsContent>
         <TabsContent value="cancelled" className="mt-4">
+          {/* Filter Summary */}
+          {(merchandiserFilter !== 'all' || managerFilter !== 'all' || paymentFilter !== 'all' || searchQuery || dateRange?.from) && (
+            <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+              <div className="flex items-center gap-2 text-sm text-blue-800">
+                <span className="font-medium">Active Filters:</span>
+                {merchandiserFilter !== 'all' && (
+                  <span className="px-2 py-1 bg-blue-100 rounded">
+                    Merchandiser: {merchandisers.find(m => m.id === merchandiserFilter)?.fullname || 'Unknown'}
+                  </span>
+                )}
+                {managerFilter !== 'all' && (
+                  <span className="px-2 py-1 bg-blue-100 rounded">
+                    Manager: {managers.find(m => m.id === managerFilter)?.fullname || 'Unknown'}
+                  </span>
+                )}
+                {paymentFilter !== 'all' && (
+                  <span className="px-2 py-1 bg-blue-100 rounded">
+                    Payment: {paymentFilter}
+                  </span>
+                )}
+                {searchQuery && (
+                  <span className="px-2 py-1 bg-blue-100 rounded">
+                    Search: "{searchQuery}"
+                  </span>
+                )}
+                {dateRange?.from && (
+                  <span className="px-2 py-1 bg-blue-100 rounded">
+                    Date: {format(dateRange.from, "MMM dd, yyyy")}
+                    {dateRange.to && ` - ${format(dateRange.to, "MMM dd, yyyy")}`}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+          
           {renderOrdersTable(displayedOrders, isLoading, billIds)}
         </TabsContent>
       </Tabs>
@@ -491,6 +881,7 @@ function renderOrdersTable(orders: any[], isLoading: boolean, billIds: {[key: st
       <Table>
         <TableHeader>
           <TableRow>
+            <TableHead>S.No</TableHead>
             <TableHead>Order ID</TableHead>
             <TableHead>Store</TableHead>
             <TableHead>Date</TableHead>
@@ -501,10 +892,11 @@ function renderOrdersTable(orders: any[], isLoading: boolean, billIds: {[key: st
           </TableRow>
         </TableHeader>
         <TableBody>
-          {orders.map((order) => (
+          {orders.map((order, index) => (
             <TableRow key={order.id}>
+              <TableCell className="font-medium text-center">{index + 1}</TableCell>
               <TableCell className="font-medium">{order.id.substring(0, 8)}</TableCell>
-              <TableCell>{order.store_name || "Unknown Store"}</TableCell>
+              <TableCell>{order.stores?.name || "Unknown Store"}</TableCell>
               <TableCell>
                 {order.createdat ? (
                   format(new Date(order.createdat), "MMM dd, yyyy")

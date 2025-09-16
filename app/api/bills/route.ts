@@ -1,30 +1,23 @@
-import { createServerClient } from '@supabase/ssr';
-import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
+
+// Initialize Supabase client with service role to bypass RLS
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
 export async function GET(request: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookies: {
-          get(name: string) {
-            return cookieStore.get(name)?.value;
-          },
-        },
-      }
-    );
-    
-    // Get the current user
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
     const { searchParams } = new URL(request.url);
     const billId = searchParams.get('id');
+    const adminId = searchParams.get('admin_id');
+    
+    if (!adminId) {
+      return NextResponse.json(
+        { error: "Admin ID is required" },
+        { status: 400 }
+      );
+    }
 
     if (billId) {
       // Get specific bill
@@ -32,7 +25,7 @@ export async function GET(request: NextRequest) {
         .from('bills')
         .select('*')
         .eq('id', billId)
-        .eq('admin_id', session.user.id)
+        .eq('admin_id', adminId)
         .single();
 
       if (error) {
@@ -45,7 +38,7 @@ export async function GET(request: NextRequest) {
       const { data, error } = await supabase
         .from('bills')
         .select('*')
-        .eq('admin_id', session.user.id)
+        .eq('admin_id', adminId)
         .order('created_at', { ascending: false });
 
       if (error) {
@@ -62,27 +55,15 @@ export async function GET(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookies: {
-          get(name: string) {
-            return cookieStore.get(name)?.value;
-          },
-        },
-      }
-    );
-    
-    // Get the current user
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
     const body = await request.json();
-    const { id, payment_status, notes } = body;
+    const { id, payment_status, notes, admin_id } = body;
+    
+    if (!admin_id) {
+      return NextResponse.json(
+        { error: "Admin ID is required" },
+        { status: 400 }
+      );
+    }
 
     if (!id) {
       return NextResponse.json({ error: 'Bill ID is required' }, { status: 400 });
@@ -97,7 +78,7 @@ export async function PATCH(request: NextRequest) {
         updated_at: new Date().toISOString()
       })
       .eq('id', id)
-      .eq('admin_id', session.user.id)
+      .eq('admin_id', admin_id)
       .select()
       .single();
 

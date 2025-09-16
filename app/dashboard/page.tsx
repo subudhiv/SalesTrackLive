@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { SlideTabs } from "@/components/ui/slide-tabs";
 import { Users, ShoppingCart, Store as StoreIcon, BarChart, MapPin, ArrowUp, ArrowDown, Filter, Calendar, User, Route } from "lucide-react";
 import { getDashboardStats, getRecentVisits, getMerchandisers, getActiveStores, Profile, Visit, Order, Store } from "@/app/lib/supabase";
 import { useAuth } from "@/app/context/auth-context";
@@ -93,6 +94,12 @@ export default function DashboardPage() {
   });
   const [recentVisits, setRecentVisits] = useState<VisitWithStore[]>([]);
   const [recentOrders, setRecentOrders] = useState<OrderWithStore[]>([]);
+  const [activeTab, setActiveTab] = useState("overview");
+  
+  // Define tabs for SlideTabs component
+  const tabs = ["Overview", "Recent Activities", "Merchandisers", "Store Analysis", "Visits", "Products analysis"];
+  const tabValues = ["overview", "recent", "merchandisers", "stores", "visits", "products"];
+  const selectedTabIndex = tabValues.indexOf(activeTab);
   const [allVisits, setAllVisits] = useState<Visit[]>([]);
   const [allOrders, setAllOrders] = useState<Order[]>([]);
   const [merchandisers, setMerchandisers] = useState<Profile[]>([]);
@@ -163,8 +170,11 @@ export default function DashboardPage() {
         const userId = sessionData.session.user.id;
         console.log(`Using authenticated user ID: ${userId}`);
         
-        // STEP 3: Initialize user profile via API
-        console.log("STEP 3: Initializing user profile");
+        // STEP 3: Get user profile and role to determine data access
+        console.log("STEP 3: Getting user profile and role");
+        let userRole = 'admin'; // Default to admin
+        let userProfileId = null;
+        
         try {
           const profileResponse = await fetch(`/api/profiles/${userId}?initialize=true`, {
             method: 'GET',
@@ -173,18 +183,21 @@ export default function DashboardPage() {
             },
           });
           
-          if (!profileResponse.ok) {
-            console.error("Error initializing profile via API:", profileResponse.status);
-          } else {
+          if (profileResponse.ok) {
             const profileData = await profileResponse.json();
+            userRole = profileData.role || 'admin';
+            userProfileId = profileData.id;
             console.log("Profile initialized successfully:", profileData);
+            console.log("User role:", userRole);
+          } else {
+            console.error("Error initializing profile via API:", profileResponse.status);
           }
         } catch (error) {
           console.error("Error calling profile initialization API:", error);
         }
         
-        // STEP 4: Now fetch all dashboard data with proper error handling
-        console.log("STEP 4: Fetching dashboard data");
+        // STEP 4: Now fetch all dashboard data with proper error handling and role-based filtering
+        console.log("STEP 4: Fetching dashboard data with role-based filtering");
 
         // Fetch dashboard stats
         console.log("Fetching dashboard stats...");
@@ -193,19 +206,60 @@ export default function DashboardPage() {
           const now = new Date();
           const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
           
-          // Get merchandiser count
-          const { count: merchandisersCount } = await supabaseClient
-            .from('profiles')
-            .select('count', { count: 'exact', head: true })
-            .eq('role', 'merchandiser')
-            .eq('admin_id', userId);
+          // Get merchandiser count based on user role
+          let merchandisersCount = 0;
+          if (userRole === 'admin') {
+            // Admin sees all merchandisers under their admin_id
+            const { count: count } = await supabaseClient
+              .from('profiles')
+              .select('count', { count: 'exact', head: true })
+              .eq('role', 'merchandiser')
+              .eq('admin_id', userId);
+            merchandisersCount = count || 0;
+          } else if (userRole === 'manager') {
+            // Manager sees only their assigned merchandisers
+            const { count: count } = await supabaseClient
+              .from('manager_managed_merchandisers')
+              .select('count', { count: 'exact', head: true })
+              .eq('manager_id', userProfileId);
+            merchandisersCount = count || 0;
+          }
           
           // First try to get orders for the current month
-          const { data: monthlyOrdersData, count: monthlyOrdersCount } = await supabaseClient
-            .from('orders')
-            .select('*, order_items(*)', { count: 'exact' })
-            .gte('createdat', firstDayOfMonth)
-            .eq('admin_id', userId);
+          let monthlyOrdersData = null;
+          let monthlyOrdersCount = 0;
+          
+          if (userRole === 'admin') {
+            // Admin sees all orders under their admin_id
+            const { data, count } = await supabaseClient
+              .from('orders')
+              .select('*, order_items(*)', { count: 'exact' })
+              .gte('createdat', firstDayOfMonth)
+              .eq('admin_id', userId);
+            monthlyOrdersData = data;
+            monthlyOrdersCount = count || 0;
+          } else if (userRole === 'manager') {
+            // Manager sees orders from their assigned merchandisers
+            // First get the merchandiser IDs managed by this manager
+            const { data: managedMerchandisers } = await supabaseClient
+              .from('manager_managed_merchandisers')
+              .select('merchandiser_id')
+              .eq('manager_id', userProfileId);
+            
+            if (managedMerchandisers && managedMerchandisers.length > 0) {
+              const merchandiserIds = managedMerchandisers.map(mm => mm.merchandiser_id);
+              
+              // Get orders from visits by these merchandisers
+              const { data: visitsWithOrders, count } = await supabaseClient
+                .from('visits')
+                .select('*, order_items(*)', { count: 'exact' })
+                .gte('createdat', firstDayOfMonth)
+                .in('merchandiserid', merchandiserIds);
+              
+              monthlyOrdersData = visitsWithOrders;
+              monthlyOrdersCount = count || 0;
+            }
+          }
           
           // Calculate monthly revenue using sale_price (including tax)
           let monthlyRevenue = 0;
@@ -226,11 +280,37 @@ export default function DashboardPage() {
           }
           
           // Also fetch visits with orders in questionnaire_data
-          const { data: visitsWithQuestionnaires } = await supabaseClient
-            .from('visits')
-            .select('*')
-            .gte('createdat', firstDayOfMonth)
-            .eq('admin_id', userId);
+          let visitsWithQuestionnaires = null;
+          
+          if (userRole === 'admin') {
+            // Admin sees all visits under their admin_id
+            const { data } = await supabaseClient
+              .from('visits')
+              .select('*')
+              .gte('createdat', firstDayOfMonth)
+              .eq('admin_id', userId);
+            visitsWithQuestionnaires = data;
+          } else if (userRole === 'manager') {
+            // Manager sees visits from their assigned merchandisers
+            if (userProfileId) {
+              const { data: managedMerchandisers } = await supabaseClient
+                .from('manager_managed_merchandisers')
+                .select('merchandiser_id')
+                .eq('manager_id', userProfileId);
+              
+              if (managedMerchandisers && managedMerchandisers.length > 0) {
+                const merchandiserIds = managedMerchandisers.map(mm => mm.merchandiser_id);
+                
+                const { data } = await supabaseClient
+                  .from('visits')
+                  .select('*')
+                  .gte('createdat', firstDayOfMonth)
+                  .in('merchandiserid', merchandiserIds);
+                
+                visitsWithQuestionnaires = data;
+              }
+            }
+          }
             
           // Count orders from visits with questionnaire_data
           let visitsWithOrdersCount = 0;
@@ -349,18 +429,73 @@ export default function DashboardPage() {
           }
           
           // Get active stores count
-          const { count: storesCount } = await supabaseClient
-            .from('stores')
-            .select('count', { count: 'exact', head: true })
-            .eq('status', 'active')
-            .eq('admin_id', userId);
+          let storesCount = 0;
+          
+          if (userRole === 'admin') {
+            // Admin sees all active stores under their admin_id
+            const { count: count } = await supabaseClient
+              .from('stores')
+              .select('count', { count: 'exact', head: true })
+              .eq('status', 'active')
+              .eq('admin_id', userId);
+            storesCount = count || 0;
+          } else if (userRole === 'manager') {
+            // Manager sees stores visited by their assigned merchandisers
+            if (userProfileId) {
+              const { data: managedMerchandisers } = await supabaseClient
+                .from('manager_managed_merchandisers')
+                .select('merchandiser_id')
+                .eq('manager_id', userProfileId);
+              
+              if (managedMerchandisers && managedMerchandisers.length > 0) {
+                const merchandiserIds = managedMerchandisers.map(mm => mm.merchandiser_id);
+                
+                // Get unique stores visited by these merchandisers
+                const { data: storeVisits } = await supabaseClient
+                  .from('visits')
+                  .select('storeid')
+                  .in('merchandiserid', merchandiserIds);
+                
+                if (storeVisits) {
+                  const uniqueStoreIds = new Set(storeVisits.map(v => v.storeid));
+                  storesCount = uniqueStoreIds.size;
+                }
+              }
+            }
+          }
           
           // Get visits count for current month
-          const { count: visitsCount } = await supabaseClient
-            .from('visits')
-            .select('count', { count: 'exact', head: true })
-            .gte('createdat', firstDayOfMonth)
-            .eq('admin_id', userId);
+          let visitsCount = 0;
+          
+          if (userRole === 'admin') {
+            // Admin sees all visits under their admin_id
+            const { count: count } = await supabaseClient
+              .from('visits')
+              .select('count', { count: 'exact', head: true })
+              .gte('createdat', firstDayOfMonth)
+              .eq('admin_id', userId);
+            visitsCount = count || 0;
+          } else if (userRole === 'manager') {
+            // Manager sees visits from their assigned merchandisers
+            if (userProfileId) {
+              const { data: managedMerchandisers } = await supabaseClient
+                .from('manager_managed_merchandisers')
+                .select('merchandiser_id')
+                .eq('manager_id', userProfileId);
+              
+              if (managedMerchandisers && managedMerchandisers.length > 0) {
+                const merchandiserIds = managedMerchandisers.map(mm => mm.merchandiser_id);
+                
+                const { count: count } = await supabaseClient
+                  .from('visits')
+                  .select('count', { count: 'exact', head: true })
+                  .gte('createdat', firstDayOfMonth)
+                  .in('merchandiserid', merchandiserIds);
+                
+                visitsCount = count || 0;
+              }
+            }
+          }
           
           // Log detailed order counts for debugging
           console.log("Order count details:");
@@ -397,36 +532,62 @@ export default function DashboardPage() {
             revenueByDate.set(dateStr, 0);
           }
           
-          // Process orders from orders table
-          if (monthlyOrdersData) {
-            for (const order of monthlyOrdersData) {
-              const orderDate = new Date(order.createdat);
-              const dateStr = orderDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                  // Process orders from orders table
+        if (monthlyOrdersData) {
+          for (const order of monthlyOrdersData) {
+            const orderDate = new Date(order.createdat);
+            const dateStr = orderDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            
+            if (revenueByDate.has(dateStr)) {
+              let orderRevenue = 0;
               
-              if (revenueByDate.has(dateStr)) {
-                let orderRevenue = 0;
-                
-                if (order.order_items && order.order_items.length > 0) {
-                  // Calculate revenue from order items
-                  orderRevenue = order.order_items.reduce((sum: number, item: any) => {
-                    return sum + ((item.sale_price || 0) * (item.quantity || 0));
-                  }, 0);
-                } else {
-                  // Fallback to order total
-                  orderRevenue = order.total || order.totalamount || 0;
-                }
-                
-                revenueByDate.set(dateStr, revenueByDate.get(dateStr) + orderRevenue);
+              if (order.order_items && order.order_items.length > 0) {
+                // Calculate revenue from order items
+                orderRevenue = order.order_items.reduce((sum: number, item: any) => {
+                  return sum + ((item.sale_price || 0) * (item.quantity || 0));
+                }, 0);
+              } else {
+                // Fallback to order total
+                orderRevenue = order.total || order.totalamount || 0;
               }
+              
+              revenueByDate.set(dateStr, revenueByDate.get(dateStr) + orderRevenue);
             }
           }
-          
-          // Also fetch visits with orders in questionnaire_data for chart data
-          const { data: visitsWithOrdersForChart } = await supabaseClient
+        }
+        
+        // Also fetch visits with orders in questionnaire_data for chart data
+        let visitsWithOrdersForChart = null;
+        
+        if (userRole === 'admin') {
+          // Admin sees all visits under their admin_id
+          const { data } = await supabaseClient
             .from('visits')
             .select('*')
             .gte('createdat', firstDayOfMonth)
             .eq('admin_id', userId);
+          visitsWithOrdersForChart = data;
+        } else if (userRole === 'manager') {
+          // Manager sees visits from their assigned merchandisers
+          if (userProfileId) {
+            const { data: managedMerchandisers } = await supabaseClient
+              .from('manager_managed_merchandisers')
+              .select('merchandiser_id')
+              .eq('manager_id', userProfileId);
+            
+            if (managedMerchandisers && managedMerchandisers.length > 0) {
+              const merchandiserIds = managedMerchandisers.map(mm => mm.merchandiser_id);
+              
+              const { data } = await supabaseClient
+                .from('visits')
+                .select('*')
+                .gte('createdat', firstDayOfMonth)
+                .in('merchandiserid', merchandiserIds);
+              
+              visitsWithOrdersForChart = data;
+            }
+          }
+        }
             
           if (visitsWithOrdersForChart) {
             for (const visit of visitsWithOrdersForChart) {
@@ -497,12 +658,39 @@ export default function DashboardPage() {
           }
           
           // Fetch all visits for the period
-          const { data: allVisits } = await supabaseClient
-            .from('visits')
-            .select('*')
-            .gte('createdat', startDate.toISOString())
-            .lte('createdat', currentDate.toISOString())
-            .eq('admin_id', userId);
+          let allVisits = null;
+          
+          if (userRole === 'admin') {
+            // Admin sees all visits under their admin_id
+            const { data } = await supabaseClient
+              .from('visits')
+              .select('*')
+              .gte('createdat', startDate.toISOString())
+              .lte('createdat', currentDate.toISOString())
+              .eq('admin_id', userId);
+            allVisits = data;
+          } else if (userRole === 'manager') {
+            // Manager sees visits from their assigned merchandisers
+            if (userProfileId) {
+              const { data: managedMerchandisers } = await supabaseClient
+                .from('manager_managed_merchandisers')
+                .select('merchandiser_id')
+                .eq('manager_id', userProfileId);
+              
+              if (managedMerchandisers && managedMerchandisers.length > 0) {
+                const merchandiserIds = managedMerchandisers.map(mm => mm.merchandiser_id);
+                
+                const { data } = await supabaseClient
+                  .from('visits')
+                  .select('*')
+                  .gte('createdat', startDate.toISOString())
+                  .lte('createdat', currentDate.toISOString())
+                  .in('merchandiserid', merchandiserIds);
+                
+                allVisits = data;
+              }
+            }
+          }
           
           if (allVisits) {
             for (const visit of allVisits) {
@@ -570,15 +758,47 @@ export default function DashboardPage() {
           
           // If we have visits, fetch the most recent ones with store details
           if (visitsCount && visitsCount > 0) {
-            const { data: visits, error: visitsError } = await supabaseClient
-            .from('visits')
-            .select(`
-              *,
-                stores:storeid (*)
-            `)
-              .eq('admin_id', userId)
-            .order('createdat', { ascending: false })
-              .limit(5);
+            let visits = null;
+            let visitsError = null;
+            
+            if (userRole === 'admin') {
+              // Admin sees all recent visits under their admin_id
+              const result = await supabaseClient
+                .from('visits')
+                .select(`
+                  *,
+                  stores:storeid (*)
+                `)
+                .eq('admin_id', userId)
+                .order('createdat', { ascending: false })
+                .limit(5);
+              visits = result.data;
+              visitsError = result.error;
+            } else if (userRole === 'manager') {
+              // Manager sees recent visits from their assigned merchandisers
+              if (userProfileId) {
+                const { data: managedMerchandisers } = await supabaseClient
+                  .from('manager_managed_merchandisers')
+                  .select('merchandiser_id')
+                  .eq('manager_id', userProfileId);
+                
+                if (managedMerchandisers && managedMerchandisers.length > 0) {
+                  const merchandiserIds = managedMerchandisers.map(mm => mm.merchandiser_id);
+                  
+                  const result = await supabaseClient
+                    .from('visits')
+                    .select(`
+                      *,
+                      stores:storeid (*)
+                    `)
+                    .in('merchandiserid', merchandiserIds)
+                    .order('createdat', { ascending: false })
+                    .limit(5);
+                  visits = result.data;
+                  visitsError = result.error;
+                }
+              }
+            }
             
             if (visitsError) {
               throw visitsError;
@@ -605,23 +825,63 @@ export default function DashboardPage() {
         console.log("Fetching recent orders...");
         try {
           // Get recent visits with questionnaire_data that contains orders
-          const { data: visitsWithOrders, error: visitsError } = await supabaseClient
-            .from('visits')
-            .select(`
-              *,
-              stores:storeid (
-                id,
-                name,
-                contactperson,
-                contactnumber,
-                city,
-                state,
-                address
-              )
-            `)
-            .eq('admin_id', userId)
-            .order('createdat', { ascending: false })
-            .limit(20); // Fetch more visits to ensure we have enough with orders
+          let visitsWithOrders = null;
+          let visitsError = null;
+          
+          if (userRole === 'admin') {
+            // Admin sees all recent visits under their admin_id
+            const result = await supabaseClient
+              .from('visits')
+              .select(`
+                *,
+                stores:storeid (
+                  id,
+                  name,
+                  contactperson,
+                  contactnumber,
+                  city,
+                  state,
+                  address
+                )
+              `)
+              .eq('admin_id', userId)
+              .order('createdat', { ascending: false })
+              .limit(20); // Fetch more visits to ensure we have enough with orders
+            visitsWithOrders = result.data;
+            visitsError = result.error;
+          } else if (userRole === 'manager') {
+            // Manager sees recent visits from their assigned merchandisers
+            if (userProfileId) {
+              const { data: managedMerchandisers } = await supabaseClient
+                .from('manager_managed_merchandisers')
+                .select('merchandiser_id')
+                .eq('manager_id', userProfileId);
+              
+              if (managedMerchandisers && managedMerchandisers.length > 0) {
+                const merchandiserIds = managedMerchandisers.map(mm => mm.merchandiser_id);
+                
+                const result = await supabaseClient
+                  .from('visits')
+                  .select(`
+                    *,
+                    stores:storeid (
+                      id,
+                      name,
+                      contactperson,
+                      contactnumber,
+                      city,
+                      state,
+                      address
+                    )
+                  `)
+                  .in('merchandiserid', merchandiserIds)
+                  .order('createdat', { ascending: false })
+                  .limit(20);
+                visitsWithOrders = result.data;
+                visitsError = result.error;
+              }
+            }
+          }
           
           if (visitsError) {
             console.error("Error fetching visits with orders:", visitsError);
@@ -707,10 +967,10 @@ export default function DashboardPage() {
                     
                     console.log(`Final calculated total for visit ${visit.id}: ₹${totalAmount}`);
                     
-                    // If we still have zero, use a default value for debugging (₹100)
+                    // Only process if we have a valid amount
                     if (totalAmount <= 0) {
-                      totalAmount = 100; // Set a default non-zero value for testing
-                      console.log(`Using DEFAULT test value of ₹${totalAmount}`);
+                      console.log(`Visit ${visit.id} has no valid order amount, skipping`);
+                      return []; // Skip this visit
                     }
                     
                     // Create an order object from the questionnaire data
@@ -756,31 +1016,63 @@ export default function DashboardPage() {
         // Fetch all visits and orders for merchandiser performance metrics
         console.log("Fetching all visits and orders for merchandiser metrics...");
         try {
-          // Fetch all visits
-          const { data: allVisits, error: allVisitsError } = await supabaseClient
-            .from('visits')
-            .select('*')
-            .eq('admin_id', userId);
-            
-          if (allVisitsError) {
-            throw allVisitsError;
-          }
+          let allVisits = [];
+          let allOrders = [];
           
-          // Fetch all orders
-          const { data: allOrders, error: allOrdersError } = await supabaseClient
-            .from('orders')
-            .select('*')
-            .eq('admin_id', userId);
+          if (userRole === 'admin') {
+            // Admin sees all visits and orders under their admin_id
+            const { data: visits, error: allVisitsError } = await supabaseClient
+              .from('visits')
+              .select('*')
+              .eq('admin_id', userId);
+              
+            if (allVisitsError) {
+              throw allVisitsError;
+            }
             
-          if (allOrdersError) {
-            throw allOrdersError;
+            const { data: orders, error: allOrdersError } = await supabaseClient
+              .from('orders')
+              .select('*')
+              .eq('admin_id', userId);
+              
+            if (allOrdersError) {
+              throw allOrdersError;
+            }
+            
+            allVisits = visits || [];
+            allOrders = orders || [];
+          } else if (userRole === 'manager') {
+            // Manager sees visits and orders from their assigned merchandisers
+            if (userProfileId) {
+              const { data: managedMerchandisers } = await supabaseClient
+                .from('manager_managed_merchandisers')
+                .select('merchandiser_id')
+                .eq('manager_id', userProfileId);
+              
+              if (managedMerchandisers && managedMerchandisers.length > 0) {
+                const merchandiserIds = managedMerchandisers.map(mm => mm.merchandiser_id);
+                
+                const { data: visits } = await supabaseClient
+                  .from('visits')
+                  .select('*')
+                  .in('merchandiserid', merchandiserIds);
+                
+                const { data: orders } = await supabaseClient
+                  .from('orders')
+                  .select('*')
+                  .in('merchandiserid', merchandiserIds);
+                
+                allVisits = visits || [];
+                allOrders = orders || [];
+              }
+            }
           }
           
           console.log(`Fetched ${allVisits?.length || 0} total visits and ${allOrders?.length || 0} total orders`);
           
           // Store these for the merchandiser performance metrics
-          setAllVisits(allVisits || []);
-          setAllOrders(allOrders || []);
+          setAllVisits(allVisits);
+          setAllOrders(allOrders);
         } catch (error) {
           console.error("Error fetching all visits and orders:", error);
           setAllVisits([]);
@@ -790,19 +1082,52 @@ export default function DashboardPage() {
         // Fetch merchandisers
         console.log("Fetching merchandisers...");
         try {
-          // Revert to original merchandiser fetch code
-          const { data: merchandisersData, error: merchandisersError } = await supabaseClient
-            .from('profiles')
-            .select('*')
-            .eq('role', 'merchandiser')
-            .eq('admin_id', userId);
+          let merchandisersData = [];
+          
+          if (userRole === 'admin') {
+            // Admin sees all merchandisers under their admin_id
+            const { data, error: merchandisersError } = await supabaseClient
+              .from('profiles')
+              .select('*')
+              .eq('role', 'merchandiser')
+              .eq('admin_id', userId);
 
-          if (merchandisersError) {
-            throw merchandisersError;
+            if (merchandisersError) {
+              throw merchandisersError;
+            }
+            
+            merchandisersData = data || [];
+          } else if (userRole === 'manager') {
+            // Manager sees only their assigned merchandisers
+            if (userProfileId) {
+              const { data: managedMerchandisers, error: mmError } = await supabaseClient
+                .from('manager_managed_merchandisers')
+                .select('merchandiser_id')
+                .eq('manager_id', userProfileId);
+              
+              if (mmError) {
+                throw mmError;
+              }
+              
+              if (managedMerchandisers && managedMerchandisers.length > 0) {
+                const merchandiserIds = managedMerchandisers.map(mm => mm.merchandiser_id);
+                
+                const { data, error: profilesError } = await supabaseClient
+                  .from('profiles')
+                  .select('*')
+                  .in('id', merchandiserIds);
+                
+                if (profilesError) {
+                  throw profilesError;
+                }
+                
+                merchandisersData = data || [];
+              }
+            }
           }
 
           console.log("Merchandisers data with region:", merchandisersData);
-          setMerchandisers(merchandisersData || []);
+          setMerchandisers(merchandisersData);
           console.log("Merchandisers fetched successfully:", merchandisersData?.length || 0);
         } catch (error) {
           console.error("Error fetching merchandisers:", error);
@@ -812,17 +1137,59 @@ export default function DashboardPage() {
         // Fetch active stores
         console.log("Fetching active stores...");
         try {
-          const { data: storesData, error: storesError } = await supabaseClient
-            .from('stores')
-            .select('*')
-            .eq('status', 'active')
-            .eq('admin_id', userId);
+          let storesData = [];
           
-          if (storesError) {
-            throw storesError;
+          if (userRole === 'admin') {
+            // Admin sees all active stores under their admin_id
+            const { data, error: storesError } = await supabaseClient
+              .from('stores')
+              .select('*')
+              .eq('status', 'active')
+              .eq('admin_id', userId);
+            
+            if (storesError) {
+              throw storesError;
+            }
+            
+            storesData = data || [];
+          } else if (userRole === 'manager') {
+            // Manager sees stores visited by their assigned merchandisers
+            if (userProfileId) {
+              const { data: managedMerchandisers } = await supabaseClient
+                .from('manager_managed_merchandisers')
+                .select('merchandiser_id')
+                .eq('manager_id', userProfileId);
+              
+              if (managedMerchandisers && managedMerchandisers.length > 0) {
+                const merchandiserIds = managedMerchandisers.map(mm => mm.merchandiser_id);
+                
+                // Get unique stores visited by these merchandisers
+                const { data: storeVisits } = await supabaseClient
+                  .from('visits')
+                  .select('storeid')
+                  .in('merchandiserid', merchandiserIds);
+                
+                if (storeVisits && storeVisits.length > 0) {
+                  const uniqueStoreIds = [...new Set(storeVisits.map(v => v.storeid))];
+                  
+                  // Fetch store details for these store IDs
+                  const { data: stores, error: storesError } = await supabaseClient
+                    .from('stores')
+                    .select('*')
+                    .in('id', uniqueStoreIds)
+                    .eq('status', 'active');
+                  
+                  if (storesError) {
+                    throw storesError;
+                  }
+                  
+                  storesData = stores || [];
+                }
+              }
+            }
           }
           
-          setActiveStores(storesData || []);
+          setActiveStores(storesData);
           console.log("Active stores fetched successfully:", storesData?.length || 0);
         } catch (error) {
           console.error("Error fetching active stores:", error);
@@ -836,19 +1203,45 @@ export default function DashboardPage() {
           const now = new Date();
           const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
           
-          // Check if there are orders in the current month
-          const { count: monthlyOrdersCount } = await supabaseClient
-            .from('orders')
-            .select('count', { count: 'exact', head: true })
-            .gte('createdat', firstDayOfMonth)
-            .eq('admin_id', userId);
+          let monthlyOrdersCount = 0;
+          let visitsWithOrders = null;
+          
+          if (userRole === 'admin') {
+            // Admin checks all orders and visits under their admin_id
+            const { count: count } = await supabaseClient
+              .from('orders')
+              .select('count', { count: 'exact', head: true })
+              .gte('createdat', firstDayOfMonth)
+              .eq('admin_id', userId);
+            monthlyOrdersCount = count || 0;
             
-          // Also check if there are visits with orders in questionnaire_data
-          const { data: visitsWithOrders } = await supabaseClient
-            .from('visits')
-            .select('questionnaire_data')
-            .gte('createdat', firstDayOfMonth)
-            .eq('admin_id', userId);
+            const { data: visits } = await supabaseClient
+              .from('visits')
+              .select('questionnaire_data')
+              .gte('createdat', firstDayOfMonth)
+              .eq('admin_id', userId);
+            visitsWithOrders = visits;
+          } else if (userRole === 'manager') {
+            // Manager checks orders and visits from their assigned merchandisers
+            if (userProfileId) {
+              const { data: managedMerchandisers } = await supabaseClient
+                .from('manager_managed_merchandisers')
+                .select('merchandiser_id')
+                .eq('manager_id', userProfileId);
+              
+              if (managedMerchandisers && managedMerchandisers.length > 0) {
+                const merchandiserIds = managedMerchandisers.map(mm => mm.merchandiser_id);
+                
+                // Check orders from visits by these merchandisers
+                const { data: visits } = await supabaseClient
+                  .from('visits')
+                  .select('questionnaire_data')
+                  .gte('createdat', firstDayOfMonth)
+                  .in('merchandiserid', merchandiserIds);
+                visitsWithOrders = visits;
+              }
+            }
+          }
             
           // Count visits with orders
           let visitsWithOrdersCount = 0;
@@ -913,6 +1306,21 @@ export default function DashboardPage() {
         
         const userId = user.id;
         
+        // Get user role and profile ID for role-based filtering
+        let userRole = 'admin'; // Default to admin
+        let userProfileId = null;
+        
+        try {
+          const profileResponse = await fetch(`/api/profiles/${userId}`);
+          if (profileResponse.ok) {
+            const profileData = await profileResponse.json();
+            userRole = profileData.role || 'admin';
+            userProfileId = profileData.id;
+          }
+        } catch (error) {
+          console.error("Error getting user profile for chart data:", error);
+        }
+        
         // Get date range from filters
         const startDate = filters.dateRange?.from || startOfMonth(new Date());
         const endDate = filters.dateRange?.to || endOfMonth(new Date());
@@ -934,12 +1342,51 @@ export default function DashboardPage() {
         }
         
         // Process orders from orders table within date range
-        const { data: ordersData } = await supabaseClient
-          .from('orders')
-          .select('*, order_items(*)')
-          .gte('createdat', startDate.toISOString())
-          .lte('createdat', endDate.toISOString())
-          .eq('admin_id', userId);
+        let ordersData = null;
+        let visitsData = null;
+        
+        if (userRole === 'admin') {
+          // Admin sees all orders and visits under their admin_id
+          const { data: orders } = await supabaseClient
+            .from('orders')
+            .select('*, order_items(*)')
+            .gte('createdat', startDate.toISOString())
+            .lte('createdat', endDate.toISOString())
+            .eq('admin_id', userId);
+          ordersData = orders;
+          
+          const { data: visits } = await supabaseClient
+            .from('visits')
+            .select('*')
+            .gte('createdat', startDate.toISOString())
+            .lte('createdat', endDate.toISOString())
+            .eq('admin_id', userId);
+          visitsData = visits;
+        } else if (userRole === 'manager') {
+          // Manager sees orders and visits from their assigned merchandisers
+          if (userProfileId) {
+            const { data: managedMerchandisers } = await supabaseClient
+              .from('manager_managed_merchandisers')
+              .select('merchandiser_id')
+              .eq('manager_id', userProfileId);
+            
+            if (managedMerchandisers && managedMerchandisers.length > 0) {
+              const merchandiserIds = managedMerchandisers.map(mm => mm.merchandiser_id);
+              
+              // Get visits from these merchandisers
+              const { data: visits } = await supabaseClient
+                .from('visits')
+                .select('*')
+                .gte('createdat', startDate.toISOString())
+                .lte('createdat', endDate.toISOString())
+                .in('merchandiserid', merchandiserIds);
+              visitsData = visits;
+              
+              // For managers, we'll focus on visits with orders rather than direct orders
+              ordersData = [];
+            }
+          }
+        }
         
         if (ordersData) {
           for (const order of ordersData) {
@@ -961,14 +1408,6 @@ export default function DashboardPage() {
             }
           }
         }
-        
-        // Process visits with orders in questionnaire_data within date range
-        const { data: visitsData } = await supabaseClient
-          .from('visits')
-          .select('*')
-          .gte('createdat', startDate.toISOString())
-          .lte('createdat', endDate.toISOString())
-          .eq('admin_id', userId);
         
         if (visitsData) {
           for (const visit of visitsData) {
@@ -1548,15 +1987,15 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      <Tabs defaultValue="overview" className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="recent">Recent Activities</TabsTrigger>
-          <TabsTrigger value="merchandisers">Merchandisers</TabsTrigger>
-          <TabsTrigger value="stores">Store Analysis</TabsTrigger>
-          <TabsTrigger value="visits">Visits</TabsTrigger>
-          <TabsTrigger value="products">Products analysis</TabsTrigger>
-        </TabsList>
+      <div className="space-y-4">
+        <SlideTabs 
+          tabs={tabs}
+          selectedTab={selectedTabIndex}
+          onTabChange={(index) => setActiveTab(tabValues[index])}
+          className="mb-6"
+        />
+        
+        <Tabs value={activeTab} className="space-y-4">
         
         <TabsContent value="overview" className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
@@ -2600,7 +3039,8 @@ export default function DashboardPage() {
             </CardContent>
           </Card>
         </TabsContent>
-      </Tabs>
+        </Tabs>
+      </div>
     </div>
   );
 }

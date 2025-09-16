@@ -16,8 +16,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Adishtu Sales App",
-  description: "Sales management application for distributors and merchandisers",
+  title: "SalesTrackLive - Sales Management Platform",
+  description: "Sales management application for merchandisers and managers",
 };
 
 export default function RootLayout({

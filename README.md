@@ -1,8 +1,24 @@
-# Adishtu Sales App
+# SalesTrackLive
+
+**A comprehensive sales management platform by Adishtu Tec Lab**
+
+SalesTrackLive is a powerful sales tracking and management solution designed for businesses to monitor field force activities, manage inventory, track orders, and analyze sales performance in real-time.
+
+## About SalesTrackLive
+
+SalesTrackLive is developed and maintained by **Adishtu Tec Lab**, a technology company specializing in business solutions and digital transformation.
+
+### Key Features:
+- **Real-time Field Force Tracking**: Monitor merchandiser activities and locations
+- **Inventory Management**: Track product stock levels and movements
+- **Order Management**: Process and track customer orders
+- **Sales Analytics**: Comprehensive reporting and performance insights
+- **Multi-role Access**: Admin, Manager, and Merchandiser roles
+- **Mobile-First Design**: Responsive interface for all devices
 
 ## Authentication Setup in Supabase
 
-To set up authentication for the Adishtu Sales App, follow these steps in your Supabase dashboard:
+To set up authentication for SalesTrackLive, follow these steps in your Supabase dashboard:
 
 1. **Enable Email/Password Authentication**:
    - Go to the Authentication section in your Supabase dashboard

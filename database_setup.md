@@ -1,6 +1,6 @@
-# Database Setup for Adishtu Sales App
+# Database Setup for SalesTrackLive
 
-This document outlines the key database configurations and triggers for the Adishtu Sales App.
+This document outlines the key database configurations and triggers for SalesTrackLive.
 
 ## Automatic Profile Creation
 

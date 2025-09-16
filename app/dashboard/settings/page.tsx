@@ -46,20 +46,7 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
 
-        <Card className="cursor-pointer hover:bg-accent/10">
-          <CardHeader>
-            <Settings className="h-8 w-8 mb-2" />
-            <CardTitle>App Settings</CardTitle>
-            <CardDescription>
-              Configure application preferences and defaults.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button variant="outline" className="w-full">
-              Configure App
-            </Button>
-          </CardContent>
-        </Card>
+
       </div>
     </div>
   );

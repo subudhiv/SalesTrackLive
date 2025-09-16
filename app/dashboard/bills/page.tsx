@@ -73,12 +73,102 @@ export default function BillsPage() {
         return;
       }
       
-      // Build query with admin_id filter
-      const { data, error } = await supabaseClient
-        .from('bills')
-        .select('*')
-        .eq('admin_id', user.id)
-        .order('created_at', { ascending: false });
+      // Get user role and profile ID for role-based filtering
+      let userRole = 'admin'; // Default to admin
+      let userProfileId = null;
+      
+      try {
+        const profileResponse = await fetch(`/api/profiles/${user.id}`);
+        if (profileResponse.ok) {
+          const profileData = await profileResponse.json();
+          userRole = profileData.role || 'admin';
+          userProfileId = profileData.id;
+        }
+      } catch (error) {
+        console.error("Error getting user profile:", error);
+      }
+      
+      // Fetch bills based on user role
+      let data = null;
+      let error = null;
+      
+      if (userRole === 'admin') {
+        // Admin sees all bills under their admin_id
+        const result = await supabaseClient
+          .from('bills')
+          .select('*')
+          .eq('admin_id', user.id)
+          .order('created_at', { ascending: false });
+        data = result.data;
+        error = result.error;
+      } else if (userRole === 'manager') {
+        // Manager sees bills from orders by their assigned merchandisers
+        if (userProfileId) {
+          const { data: managedMerchandisers } = await supabaseClient
+            .from('manager_managed_merchandisers')
+            .select('merchandiser_id')
+            .eq('manager_id', userProfileId);
+          
+          if (managedMerchandisers && managedMerchandisers.length > 0) {
+            const merchandiserIds = managedMerchandisers.map(mm => mm.merchandiser_id);
+            
+            // Get visits from these merchandisers
+            const { data: visits } = await supabaseClient
+              .from('visits')
+              .select('id, questionnaire_data')
+              .in('merchandiserid', merchandiserIds);
+            
+            if (visits && visits.length > 0) {
+              // Extract order IDs from questionnaire data
+              const orderIds = new Set();
+              visits.forEach(visit => {
+                if (visit.questionnaire_data) {
+                  try {
+                    const questionnaire = typeof visit.questionnaire_data === 'string'
+                      ? JSON.parse(visit.questionnaire_data)
+                      : visit.questionnaire_data;
+                    
+                    if (questionnaire.order && questionnaire.order.id) {
+                      orderIds.add(questionnaire.order.id);
+                    }
+                  } catch (e) {
+                    console.error("Error parsing questionnaire data:", e);
+                  }
+                }
+              });
+              
+              if (orderIds.size > 0) {
+                const uniqueOrderIds = Array.from(orderIds);
+                
+                // Fetch bills for these order IDs
+                const result = await supabaseClient
+                  .from('bills')
+                  .select('*')
+                  .in('order_id', uniqueOrderIds)
+                  .order('created_at', { ascending: false });
+                data = result.data;
+                error = result.error;
+              } else {
+                data = [];
+                error = null;
+              }
+            } else {
+              data = [];
+              error = null;
+            }
+          } else {
+            data = [];
+            error = null;
+          }
+        } else {
+          data = [];
+          error = null;
+        }
+      } else {
+        // Other roles cannot access bills
+        data = [];
+        error = null;
+      }
       
       if (error) {
         console.error('Error fetching bills:', error);
@@ -189,6 +279,7 @@ export default function BillsPage() {
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/50">
+              <TableHead className="font-medium">S.No</TableHead>
               <TableHead className="font-medium">Bill Number</TableHead>
               <TableHead className="font-medium">Customer</TableHead>
               <TableHead className="font-medium">Store</TableHead>
@@ -200,8 +291,9 @@ export default function BillsPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {bills.map((bill) => (
+            {bills.map((bill, index) => (
               <TableRow key={bill.id} className="hover:bg-muted/30">
+                <TableCell className="font-medium text-center">{index + 1}</TableCell>
                 <TableCell>
                   <div className="font-medium">
                     {bill.bill_number}

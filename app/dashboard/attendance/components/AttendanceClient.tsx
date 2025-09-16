@@ -20,7 +20,11 @@ import {
   SelectTrigger, SelectValue 
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { CalendarIcon, RefreshCw, Search, Users } from "lucide-react";
+import { CalendarIcon, RefreshCw, Search, Users, FileSpreadsheet, FileText, FileType } from "lucide-react";
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
+import * as XLSX from 'xlsx';
+import { saveAs } from 'file-saver';
 
 interface MerchandiserAttendance {
   id: string;
@@ -78,11 +82,67 @@ export default function AttendanceClient() {
     try {
       if (!user?.id) return;
       
-      const { data, error } = await supabaseClient
-        .from('merchandiser_sessions')
-        .select('*')
-        .eq('admin_id', user.id)
-        .order('login_time', { ascending: false });
+      // Get user role and profile ID for role-based filtering
+      let userRole = 'admin'; // Default to admin
+      let userProfileId = null;
+      
+      try {
+        const profileResponse = await fetch(`/api/profiles/${user.id}`);
+        if (profileResponse.ok) {
+          const profileData = await profileResponse.json();
+          userRole = profileData.role || 'admin';
+          userProfileId = profileData.id;
+        }
+      } catch (error) {
+        console.error("Error getting user profile:", error);
+      }
+      
+      // Fetch data based on user role
+      let data = null;
+      let error = null;
+      
+      if (userRole === 'admin') {
+        // Admin sees all sessions under their admin_id
+        const result = await supabaseClient
+          .from('merchandiser_sessions')
+          .select('*')
+          .eq('admin_id', user.id)
+          .order('login_time', { ascending: false });
+        data = result.data;
+        error = result.error;
+      } else if (userRole === 'manager') {
+        // Manager sees sessions from their assigned merchandisers
+        if (userProfileId) {
+          const { data: managedMerchandisers } = await supabaseClient
+            .from('manager_managed_merchandisers')
+            .select('merchandiser_id')
+            .eq('manager_id', userProfileId);
+          
+          if (managedMerchandisers && managedMerchandisers.length > 0) {
+            const merchandiserIds = managedMerchandisers.map(mm => mm.merchandiser_id);
+            
+            const result = await supabaseClient
+              .from('merchandiser_sessions')
+              .select('*')
+              .in('merchandiser_id', merchandiserIds)
+              .order('login_time', { ascending: false });
+            data = result.data;
+            error = result.error;
+          } else {
+            // No merchandisers assigned, return empty result
+            data = [];
+            error = null;
+          }
+        } else {
+          // No profile ID, return empty result
+          data = [];
+          error = null;
+        }
+      } else {
+        // Other roles cannot access attendance data
+        data = [];
+        error = null;
+      }
       
       if (error) {
         console.error('Error fetching sessions:', error);
@@ -266,18 +326,143 @@ export default function AttendanceClient() {
     setSearchQuery("");
   };
 
+  // Export functions
+  const exportToExcel = () => {
+    const workbook = XLSX.utils.book_new();
+    
+    // Attendance Records Sheet
+    const attendanceData = filteredAttendance.map(record => ({
+      'Merchandiser': record.profiles?.fullname || 'Unknown',
+      'Login Date': formatDate(record.login_date),
+      'Login Time': formatTime(record.login_time),
+      'Logout Time': record.logout_time ? formatTime(record.logout_time) : 'N/A',
+      'Total Hours': record.total_hours || calculateHoursWorked(record),
+      'Status': record.status,
+      'Location': record.location || 'N/A',
+      'Notes': record.notes || 'N/A'
+    }));
+    const attendanceSheet = XLSX.utils.json_to_sheet(attendanceData);
+    XLSX.utils.book_append_sheet(workbook, attendanceSheet, 'Attendance Records');
+    
+    // Active Sessions Sheet
+    const sessionsData = activeSessions.map(session => ({
+      'Merchandiser ID': session.merchandiser_id,
+      'Status': session.status,
+      'Login Time': formatTime(session.login_time),
+      'Logout Time': session.logout_time ? formatTime(session.logout_time) : 'N/A',
+      'Stores Visited': session.stores_visited,
+      'Total Distance (km)': session.total_distance_km
+    }));
+    const sessionsSheet = XLSX.utils.json_to_sheet(sessionsData);
+    XLSX.utils.book_append_sheet(workbook, sessionsSheet, 'Active Sessions');
+    
+    // Summary Sheet
+    const summaryData = [
+      { 'Metric': 'Total Attendance Records', 'Value': attendanceRecords.length },
+      { 'Metric': 'Active Sessions', 'Value': activeSessions.length },
+      { 'Metric': 'Filtered Records', 'Value': filteredAttendance.length }
+    ];
+    const summarySheet = XLSX.utils.json_to_sheet(summaryData);
+    XLSX.utils.book_append_sheet(workbook, summarySheet, 'Summary');
+    
+    const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
+    const dataBlob = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    saveAs(dataBlob, `attendance-report-${new Date().toISOString().split('T')[0]}.xlsx`);
+  };
+
+  const exportToPDF = async () => {
+    const element = document.getElementById('attendance-content');
+    if (!element) return;
+    
+    const canvas = await html2canvas(element, {
+      scale: 2,
+      useCORS: true,
+      allowTaint: true
+    });
+    
+    const imgData = canvas.toDataURL('image/png');
+    const pdf = new jsPDF('p', 'mm', 'a4');
+    const imgWidth = 210;
+    const pageHeight = 295;
+    const imgHeight = (canvas.height * imgWidth) / canvas.width;
+    let heightLeft = imgHeight;
+    let position = 0;
+    
+    pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+    heightLeft -= pageHeight;
+    
+    while (heightLeft >= 0) {
+      position = heightLeft - imgHeight;
+      pdf.addPage();
+      pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+      heightLeft -= pageHeight;
+    }
+    
+    pdf.save(`attendance-report-${new Date().toISOString().split('T')[0]}.pdf`);
+  };
+
+  const exportToWord = () => {
+    let content = `
+      <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+      <head>
+        <meta charset='utf-8'>
+        <title>Attendance Report</title>
+      </head>
+      <body>
+        <h1>Attendance Report</h1>
+        <p>Generated on: ${new Date().toLocaleDateString()}</p>
+        
+        <h2>Summary</h2>
+        <ul>
+          <li>Total Attendance Records: ${attendanceRecords.length}</li>
+          <li>Active Sessions: ${activeSessions.length}</li>
+          <li>Filtered Records: ${filteredAttendance.length}</li>
+        </ul>
+        
+        <h2>Attendance Records</h2>
+    `;
+    
+    filteredAttendance.forEach(record => {
+      content += `
+        <h3>${record.profiles?.fullname || 'Unknown'}</h3>
+        <p><strong>Login Date:</strong> ${formatDate(record.login_date)}</p>
+        <p><strong>Login Time:</strong> ${formatTime(record.login_time)}</p>
+        <p><strong>Logout Time:</strong> ${record.logout_time ? formatTime(record.logout_time) : 'N/A'}</p>
+        <p><strong>Total Hours:</strong> ${record.total_hours || calculateHoursWorked(record)}</p>
+        <p><strong>Status:</strong> ${record.status}</p>
+        <p><strong>Location:</strong> ${record.location || 'N/A'}</p>
+        <p><strong>Notes:</strong> ${record.notes || 'N/A'}</p>
+        <hr>
+      `;
+    });
+    
+    content += `</body></html>`;
+    
+    const blob = new Blob([content], { type: 'application/msword' });
+    saveAs(blob, `attendance-report-${new Date().toISOString().split('T')[0]}.doc`);
+  };
+
   return (
-    <div className="container mx-auto py-6 space-y-8">
+    <div className="container mx-auto py-6 space-y-8" id="attendance-content">
       <div className="flex justify-between items-center">
         <h1 className="text-3xl font-bold">Attendance Management</h1>
         
         <div className="flex gap-2">
-          <Button variant="outline" onClick={fetchAttendance}>
-            <RefreshCw className="h-4 w-4 mr-2" />
-            Refresh
-          </Button>
           <Button variant="outline" onClick={resetFilters}>
-            Clear Filters
+            <RefreshCw className="h-4 w-4 mr-2" />
+            Reset Filters
+          </Button>
+          <Button variant="outline" onClick={exportToExcel}>
+            <FileSpreadsheet className="h-4 w-4 mr-2" />
+            Excel
+          </Button>
+          <Button variant="outline" onClick={exportToPDF}>
+            <FileText className="h-4 w-4 mr-2" />
+            PDF
+          </Button>
+          <Button variant="outline" onClick={exportToWord}>
+            <FileType className="h-4 w-4 mr-2" />
+            Word
           </Button>
         </div>
       </div>
@@ -426,6 +611,7 @@ export default function AttendanceClient() {
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/50">
+                    <TableHead className="font-medium">S.No</TableHead>
                     <TableHead className="font-medium">Merchandiser</TableHead>
                     <TableHead className="font-medium">Date</TableHead>
                     <TableHead className="font-medium">Login Time</TableHead>
@@ -436,7 +622,7 @@ export default function AttendanceClient() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredAttendance.map((record) => {
+                  {filteredAttendance.map((record, index) => {
                     // Find matching session for this attendance record
                     const session = activeSessions.find(s => 
                       s.merchandiser_id === record.merchandiser_id && 
@@ -445,6 +631,7 @@ export default function AttendanceClient() {
                     
                     return (
                       <TableRow key={record.id} className="hover:bg-muted/30">
+                        <TableCell className="font-medium text-center">{index + 1}</TableCell>
                         <TableCell>
                           <div className="font-medium">
                             {record.profiles?.fullname || 'Unknown'}

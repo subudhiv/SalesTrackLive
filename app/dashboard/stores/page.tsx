@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MoreHorizontal, Plus, Search, MapPin, Phone, Mail, Store, ShoppingBag, Layers, Truck, Users, Calendar, RefreshCw } from "lucide-react";
+import { MoreHorizontal, Plus, Search, MapPin, Phone, Mail, Store, ShoppingBag, Layers, Truck, Users, Calendar, RefreshCw, XCircle } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -66,6 +66,10 @@ export default function StoresPage() {
   const [visits, setVisits] = useState<VisitData[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
+  const [merchandiserFilter, setMerchandiserFilter] = useState<string>("all");
+  const [managerFilter, setManagerFilter] = useState<string>("all");
+  const [merchandisers, setMerchandisers] = useState<any[]>([]);
+  const [managers, setManagers] = useState<any[]>([]);
   const { user } = useAuth();
   
   const supabase = createBrowserClient(
@@ -73,6 +77,72 @@ export default function StoresPage() {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
   );
   
+  // Function to fetch merchandisers and managers for filters
+  const fetchFilters = async () => {
+    try {
+      if (!user?.id) return;
+      
+      // Get user role and profile ID for role-based filtering
+      let userRole = 'admin';
+      let userProfileId = null;
+      
+      try {
+        const profileResponse = await fetch(`/api/profiles/${user.id}`);
+        if (profileResponse.ok) {
+          const profileData = await profileResponse.json();
+          userRole = profileData.role || 'admin';
+          userProfileId = profileData.id;
+        }
+      } catch (error) {
+        console.error("Error getting user profile:", error);
+      }
+      
+      if (userRole === 'admin') {
+        // Admin sees all merchandisers and managers under their admin_id
+        const [merchandisersResult, managersResult] = await Promise.all([
+          supabase
+            .from('profiles')
+            .select('id, fullname, email')
+            .eq('role', 'merchandiser')
+            .eq('admin_id', user.id)
+            .order('fullname'),
+          supabase
+            .from('profiles')
+            .select('id, fullname, email')
+            .eq('role', 'manager')
+            .eq('admin_id', user.id)
+            .order('fullname')
+        ]);
+        
+        setMerchandisers(merchandisersResult.data || []);
+        setManagers(managersResult.data || []);
+      } else if (userRole === 'manager') {
+        // Manager sees only their assigned merchandisers and themselves
+        if (userProfileId) {
+          const { data: managedMerchandisers } = await supabase
+            .from('manager_managed_merchandisers')
+            .select('merchandiser_id')
+            .eq('manager_id', userProfileId);
+          
+          if (managedMerchandisers && managedMerchandisers.length > 0) {
+            const merchandiserIds = managedMerchandisers.map(mm => mm.merchandiser_id);
+            
+            const { data: merchandisersData } = await supabase
+              .from('profiles')
+              .select('id, fullname, email')
+              .in('id', merchandiserIds)
+              .order('fullname');
+            
+            setMerchandisers(merchandisersData || []);
+            setManagers([{ id: userProfileId, fullname: 'My Team', email: '' }]);
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching filters:', error);
+    }
+  };
+
   // Function to fetch data that can be called at any time
   const fetchData = async () => {
     setIsLoading(true);
@@ -84,11 +154,77 @@ export default function StoresPage() {
         return;
       }
       
-      // Fetch stores with admin_id filter directly
-      const { data: storesData, error: storesError } = await supabase
-        .from('stores')
-        .select('*')
-        .eq('admin_id', user.id);
+      // Get user role and profile ID for role-based filtering
+      let userRole = 'admin'; // Default to admin
+      let userProfileId = null;
+      
+      try {
+        const profileResponse = await fetch(`/api/profiles/${user.id}`);
+        if (profileResponse.ok) {
+          const profileData = await profileResponse.json();
+          userRole = profileData.role || 'admin';
+          userProfileId = profileData.id;
+        }
+      } catch (error) {
+        console.error("Error getting user profile:", error);
+      }
+      
+      // Fetch stores based on user role
+      let storesData = null;
+      let storesError = null;
+      
+      if (userRole === 'admin') {
+        // Admin sees all stores under their admin_id
+        const result = await supabase
+          .from('stores')
+          .select('*')
+          .eq('admin_id', user.id);
+        storesData = result.data;
+        storesError = result.error;
+      } else if (userRole === 'manager') {
+        // Manager sees stores visited by their assigned merchandisers
+        if (userProfileId) {
+          const { data: managedMerchandisers } = await supabase
+            .from('manager_managed_merchandisers')
+            .select('merchandiser_id')
+            .eq('manager_id', userProfileId);
+          
+          if (managedMerchandisers && managedMerchandisers.length > 0) {
+            const merchandiserIds = managedMerchandisers.map(mm => mm.merchandiser_id);
+            
+            // Get unique stores visited by these merchandisers
+            const { data: storeVisits } = await supabase
+              .from('visits')
+              .select('storeid')
+              .in('merchandiserid', merchandiserIds);
+            
+            if (storeVisits && storeVisits.length > 0) {
+              const uniqueStoreIds = [...new Set(storeVisits.map(v => v.storeid))];
+              
+              // Fetch store details for these store IDs
+              const result = await supabase
+                .from('stores')
+                .select('*')
+                .in('id', uniqueStoreIds);
+              storesData = result.data;
+              storesError = result.error;
+            } else {
+              storesData = [];
+              storesError = null;
+            }
+          } else {
+            storesData = [];
+            storesError = null;
+          }
+        } else {
+          storesData = [];
+          storesError = null;
+        }
+      } else {
+        // Other roles cannot access stores
+        storesData = [];
+        storesError = null;
+      }
       
       if (storesError) {
         console.error("Error fetching stores:", storesError.message, storesError);
@@ -157,12 +293,72 @@ export default function StoresPage() {
     }
   };
   
+  // Function to apply filters to stores
+  const applyFilters = async () => {
+    if (merchandiserFilter === 'all' && managerFilter === 'all') {
+      return; // No filters to apply
+    }
+    
+    try {
+      let filteredStores = [...stores];
+      
+      // Apply merchandiser filter
+      if (merchandiserFilter !== 'all') {
+        const storesByMerchandiser = visits.filter(visit => 
+          visit.merchandiserid === merchandiserFilter
+        ).map(visit => visit.storeid);
+        
+        filteredStores = filteredStores.filter(store => 
+          storesByMerchandiser.includes(store.id)
+        );
+      }
+      
+      // Apply manager filter
+      if (managerFilter !== 'all') {
+        if (managerFilter === 'my-team') {
+          // Filter to show only stores visited by merchandisers managed by current user
+          // This is already handled by the role-based filtering above
+        } else {
+          // For admin users, filter by specific manager's team
+          const { data: managedMerchandisers } = await supabase
+            .from('manager_managed_merchandisers')
+            .select('merchandiser_id')
+            .eq('manager_id', managerFilter);
+          
+          if (managedMerchandisers && managedMerchandisers.length > 0) {
+            const merchandiserIds = managedMerchandisers.map(mm => mm.merchandiser_id);
+            const storesByManagerTeam = visits.filter(visit => 
+              visit.merchandiserid && merchandiserIds.includes(visit.merchandiserid)
+            ).map(visit => visit.storeid);
+            
+            filteredStores = filteredStores.filter(store => 
+              storesByManagerTeam.includes(store.id)
+            );
+          }
+        }
+      }
+      
+      console.log("Filtered stores:", filteredStores);
+      setStores(filteredStores);
+    } catch (error) {
+      console.error("Error applying filters:", error);
+    }
+  };
+  
   // Fetch data when component mounts
   useEffect(() => {
     if (user) {
+      fetchFilters();
       fetchData();
     }
   }, [user]);
+  
+  // Apply filters when they change
+  useEffect(() => {
+    if (user && stores.length > 0 && visits.length > 0) {
+      applyFilters();
+    }
+  }, [merchandiserFilter, managerFilter, stores, visits]);
   
   // Get active stores
   const activeStores = stores.filter(store => store.status === 'active');
@@ -431,23 +627,117 @@ export default function StoresPage() {
       </div>
 
       <div className="flex items-center justify-between gap-4">
-        <div className="relative w-full max-w-sm">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input
-            type="search"
-            placeholder="Search stores..."
-            className="pl-8"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
+        <div className="flex items-center gap-4 flex-1">
+          <div className="relative w-full max-w-sm">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              type="search"
+              placeholder="Search stores..."
+              className="pl-8"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+          
+          {/* Merchandiser Filter */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline">
+                <Search className="mr-2 h-4 w-4" />
+                Merchandiser: {merchandiserFilter === 'all' ? 'All' : merchandisers.find(m => m.id === merchandiserFilter)?.fullname || 'Unknown'}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuLabel>Filter by Merchandiser</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => setMerchandiserFilter('all')}>
+                All Merchandisers
+              </DropdownMenuItem>
+              {merchandisers.map((merchandiser) => (
+                <DropdownMenuItem 
+                  key={merchandiser.id} 
+                  onClick={() => setMerchandiserFilter(merchandiser.id)}
+                >
+                  {merchandiser.fullname}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          
+          {/* Manager Filter */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline">
+                <Search className="mr-2 h-4 w-4" />
+                Manager: {managerFilter === 'all' ? 'All' : managers.find(m => m.id === managerFilter)?.fullname || 'Unknown'}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuLabel>Filter by Manager</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => setManagerFilter('all')}>
+                All Managers
+              </DropdownMenuItem>
+              {managers.map((manager) => (
+                <DropdownMenuItem 
+                  key={manager.id} 
+                  onClick={() => setManagerFilter(manager.id)}
+                >
+                  {manager.fullname}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          
+          {/* Clear Filters Button */}
+          {(merchandiserFilter !== 'all' || managerFilter !== 'all' || searchQuery) && (
+            <Button 
+              variant="outline" 
+              onClick={() => {
+                setMerchandiserFilter('all');
+                setManagerFilter('all');
+                setSearchQuery('');
+              }}
+              className="text-red-600 hover:text-red-700"
+            >
+              <XCircle className="mr-2 h-4 w-4" />
+              Clear Filters
+            </Button>
+          )}
         </div>
+        
         <Button variant="outline">Filter by Region</Button>
       </div>
+      
+      {/* Filter Summary */}
+      {(merchandiserFilter !== 'all' || managerFilter !== 'all' || searchQuery) && (
+        <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
+          <div className="flex items-center gap-2 text-sm text-blue-800">
+            <span className="font-medium">Active Filters:</span>
+            {merchandiserFilter !== 'all' && (
+              <span className="px-2 py-1 bg-blue-100 rounded">
+                Merchandiser: {merchandisers.find(m => m.id === merchandiserFilter)?.fullname || 'Unknown'}
+              </span>
+            )}
+            {managerFilter !== 'all' && (
+              <span className="px-2 py-1 bg-blue-100 rounded">
+                Manager: {managers.find(m => m.id === managerFilter)?.fullname || 'Unknown'}
+              </span>
+            )}
+            {searchQuery && (
+              <span className="px-2 py-1 bg-blue-100 rounded">
+                Search: "{searchQuery}"
+              </span>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="rounded-md border">
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead>S.No</TableHead>
               <TableHead>Store Name</TableHead>
               <TableHead>Category</TableHead>
               <TableHead>Location</TableHead>
@@ -458,8 +748,9 @@ export default function StoresPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filteredStores.map((store) => (
+            {filteredStores.map((store, index) => (
               <TableRow key={store.id}>
+                <TableCell className="font-medium text-center">{index + 1}</TableCell>
                 <TableCell className="font-medium">
                   <div>
                     <div>{store.name}</div>

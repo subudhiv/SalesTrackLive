@@ -1,0 +1,25 @@
+# Cursor Rules for Adishtu Sales App
+
+# Tell Cursor to load environment variables from .env.local
+envFiles:
+  - .env.local
+
+# Allow Cursor to read these project config files
+readFiles:
+  - .env.local
+  - .env.example
+  - package.json
+  - next.config.js
+  - tsconfig.json
+
+# Project context (for AI understanding)
+project:
+  type: nextjs
+  description: >
+    Next.js sales tracking application with Supabase backend.
+    Includes authentication, dashboard, analytics, and field force management.
+
+# Notes for security
+security:
+  allowEnv: true
+  warnOnExpose: true

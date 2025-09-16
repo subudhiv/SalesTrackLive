@@ -13,8 +13,12 @@ import {
   TableHeader, TableRow 
 } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
-import { Calendar, Check, Clock, RefreshCw, Search, X, Filter } from "lucide-react";
+import { Calendar, Check, Clock, RefreshCw, Search, X, Filter, FileSpreadsheet, FileText, FileType } from "lucide-react";
 import { Label } from "@/components/ui/label";
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
+import * as XLSX from 'xlsx';
+import { saveAs } from 'file-saver';
 
 interface LeaveRequest {
   id: string;
@@ -61,15 +65,73 @@ export default function LeaveRequestsClient() {
         return;
       }
       
-      // Build query with admin_id filter
-      const { data, error } = await supabaseClient
-        .from('leave_requests')
-        .select(`
-          *,
-          profiles:merchandiser_id (id, fullname, email)
-        `)
-        .eq('admin_id', user.id)
-        .order('createdat', { ascending: false });
+      // Get user role and profile ID for role-based filtering
+      let userRole = 'admin'; // Default to admin
+      let userProfileId = null;
+      
+      try {
+        const profileResponse = await fetch(`/api/profiles/${user.id}`);
+        if (profileResponse.ok) {
+          const profileData = await profileResponse.json();
+          userRole = profileData.role || 'admin';
+          userProfileId = profileData.id;
+        }
+      } catch (error) {
+        console.error("Error getting user profile:", error);
+      }
+      
+      // Build query based on user role
+      let data = null;
+      let error = null;
+      
+      if (userRole === 'admin') {
+        // Admin sees all leave requests under their admin_id
+        const result = await supabaseClient
+          .from('leave_requests')
+          .select(`
+            *,
+            profiles:merchandiser_id (id, fullname, email)
+          `)
+          .eq('admin_id', user.id)
+          .order('createdat', { ascending: false });
+        data = result.data;
+        error = result.error;
+      } else if (userRole === 'manager') {
+        // Manager sees leave requests from their assigned merchandisers
+        if (userProfileId) {
+          const { data: managedMerchandisers } = await supabaseClient
+            .from('manager_managed_merchandisers')
+            .select('merchandiser_id')
+            .eq('manager_id', userProfileId);
+          
+          if (managedMerchandisers && managedMerchandisers.length > 0) {
+            const merchandiserIds = managedMerchandisers.map(mm => mm.merchandiser_id);
+            
+            const result = await supabaseClient
+              .from('leave_requests')
+              .select(`
+                *,
+                profiles:merchandiser_id (id, fullname, email)
+              `)
+              .in('merchandiser_id', merchandiserIds)
+              .order('createdat', { ascending: false });
+            data = result.data;
+            error = result.error;
+          } else {
+            // No merchandisers assigned, return empty result
+            data = [];
+            error = null;
+          }
+        } else {
+          // No profile ID, return empty result
+          data = [];
+          error = null;
+        }
+      } else {
+        // Other roles cannot access leave requests
+        data = [];
+        error = null;
+      }
       
       if (error) {
         console.error('Error fetching leave requests:', error);
@@ -227,6 +289,7 @@ export default function LeaveRequestsClient() {
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/50">
+              <TableHead className="font-medium">S.No</TableHead>
               <TableHead className="font-medium">Merchandiser</TableHead>
               <TableHead className="font-medium">From</TableHead>
               <TableHead className="font-medium">To</TableHead>
@@ -236,8 +299,9 @@ export default function LeaveRequestsClient() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {requests.map((leave) => (
+            {requests.map((leave, index) => (
               <TableRow key={leave.id} className="hover:bg-muted/30">
+                <TableCell className="font-medium text-center">{index + 1}</TableCell>
                 <TableCell>
                   <div className="font-medium">
                     {leave.profiles?.fullname || 'Unknown'}
@@ -318,8 +382,120 @@ export default function LeaveRequestsClient() {
     );
   };
 
+  // Export functions
+  const exportToExcel = () => {
+    const workbook = XLSX.utils.book_new();
+    
+    // Leave Requests Sheet
+    const leaveData = filteredLeaveRequests.map(leave => ({
+      'Merchandiser': leave.profiles?.fullname || 'Unknown',
+      'Leave Type': leave.leave_type,
+      'Start Date': formatDate(leave.start_date),
+      'End Date': formatDate(leave.end_date),
+      'Reason': leave.reason,
+      'Status': leave.status,
+      'Created At': leave.createdat ? formatDate(leave.createdat) : 'N/A',
+      'Updated At': leave.updatedat ? formatDate(leave.updatedat) : 'N/A'
+    }));
+    const leaveSheet = XLSX.utils.json_to_sheet(leaveData);
+    XLSX.utils.book_append_sheet(workbook, leaveSheet, 'Leave Requests');
+    
+    // Summary Sheet
+    const summaryData = [
+      { 'Metric': 'Total Leave Requests', 'Value': leaveRequests.length },
+      { 'Metric': 'Pending Requests', 'Value': leaveRequests.filter(l => l.status === 'pending').length },
+      { 'Metric': 'Approved Requests', 'Value': leaveRequests.filter(l => l.status === 'approved').length },
+      { 'Metric': 'Rejected Requests', 'Value': leaveRequests.filter(l => l.status === 'rejected').length },
+      { 'Metric': 'Sick Leave Requests', 'Value': leaveRequests.filter(l => l.leave_type === 'sick').length },
+      { 'Metric': 'Casual Leave Requests', 'Value': leaveRequests.filter(l => l.leave_type === 'casual').length },
+      { 'Metric': 'Annual Leave Requests', 'Value': leaveRequests.filter(l => l.leave_type === 'annual').length }
+    ];
+    const summarySheet = XLSX.utils.json_to_sheet(summaryData);
+    XLSX.utils.book_append_sheet(workbook, summarySheet, 'Summary');
+    
+    const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
+    const dataBlob = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    saveAs(dataBlob, `leave-requests-report-${new Date().toISOString().split('T')[0]}.xlsx`);
+  };
+
+  const exportToPDF = async () => {
+    const element = document.getElementById('leave-requests-content');
+    if (!element) return;
+    
+    const canvas = await html2canvas(element, {
+      scale: 2,
+      useCORS: true,
+      allowTaint: true
+    });
+    
+    const imgData = canvas.toDataURL('image/png');
+    const pdf = new jsPDF('p', 'mm', 'a4');
+    const imgWidth = 210;
+    const pageHeight = 295;
+    const imgHeight = (canvas.height * imgWidth) / canvas.width;
+    let heightLeft = imgHeight;
+    let position = 0;
+    
+    pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+    heightLeft -= pageHeight;
+    
+    while (heightLeft >= 0) {
+      position = heightLeft - imgHeight;
+      pdf.addPage();
+      pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+      heightLeft -= pageHeight;
+    }
+    
+    pdf.save(`leave-requests-report-${new Date().toISOString().split('T')[0]}.pdf`);
+  };
+
+  const exportToWord = () => {
+    let content = `
+      <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+      <head>
+        <meta charset='utf-8'>
+        <title>Leave Requests Report</title>
+      </head>
+      <body>
+        <h1>Leave Requests Report</h1>
+        <p>Generated on: ${new Date().toLocaleDateString()}</p>
+        
+        <h2>Summary</h2>
+        <ul>
+          <li>Total Leave Requests: ${leaveRequests.length}</li>
+          <li>Pending Requests: ${leaveRequests.filter(l => l.status === 'pending').length}</li>
+          <li>Approved Requests: ${leaveRequests.filter(l => l.status === 'approved').length}</li>
+          <li>Rejected Requests: ${leaveRequests.filter(l => l.status === 'rejected').length}</li>
+          <li>Sick Leave Requests: ${leaveRequests.filter(l => l.leave_type === 'sick').length}</li>
+          <li>Casual Leave Requests: ${leaveRequests.filter(l => l.leave_type === 'casual').length}</li>
+          <li>Annual Leave Requests: ${leaveRequests.filter(l => l.leave_type === 'annual').length}</li>
+        </ul>
+        
+        <h2>Leave Request Details</h2>
+    `;
+    
+    filteredLeaveRequests.forEach(leave => {
+      content += `
+        <h3>${leave.profiles?.fullname || 'Unknown'}</h3>
+        <p><strong>Leave Type:</strong> ${leave.leave_type}</p>
+        <p><strong>Start Date:</strong> ${formatDate(leave.start_date)}</p>
+        <p><strong>End Date:</strong> ${formatDate(leave.end_date)}</p>
+        <p><strong>Reason:</strong> ${leave.reason}</p>
+        <p><strong>Status:</strong> ${leave.status}</p>
+        <p><strong>Created At:</strong> ${leave.createdat ? formatDate(leave.createdat) : 'N/A'}</p>
+        <p><strong>Updated At:</strong> ${leave.updatedat ? formatDate(leave.updatedat) : 'N/A'}</p>
+        <hr>
+      `;
+    });
+    
+    content += `</body></html>`;
+    
+    const blob = new Blob([content], { type: 'application/msword' });
+    saveAs(blob, `leave-requests-report-${new Date().toISOString().split('T')[0]}.doc`);
+  };
+
   return (
-    <div className="container mx-auto py-6 space-y-8">
+    <div className="container mx-auto py-6 space-y-8" id="leave-requests-content">
       <div className="flex justify-between items-center">
         <h1 className="text-3xl font-bold">Leave Requests</h1>
         
@@ -327,6 +503,18 @@ export default function LeaveRequestsClient() {
           <Button variant="outline" onClick={fetchLeaveRequests}>
             <RefreshCw className="h-4 w-4 mr-2" />
             Refresh
+          </Button>
+          <Button variant="outline" onClick={exportToExcel}>
+            <FileSpreadsheet className="h-4 w-4 mr-2" />
+            Excel
+          </Button>
+          <Button variant="outline" onClick={exportToPDF}>
+            <FileText className="h-4 w-4 mr-2" />
+            PDF
+          </Button>
+          <Button variant="outline" onClick={exportToWord}>
+            <FileType className="h-4 w-4 mr-2" />
+            Word
           </Button>
         </div>
       </div>

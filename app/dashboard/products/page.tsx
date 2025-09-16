@@ -65,11 +65,104 @@ export default function ProductsPage() {
         return;
       }
       
-      // Fetch products with admin_id filter directly
-      const { data: productsData, error: productsError } = await supabase
-        .from('products')
-        .select('*')
-        .eq('admin_id', user.id);
+      // Get user role and profile ID for role-based filtering
+      let userRole = 'admin'; // Default to admin
+      let userProfileId = null;
+      
+      try {
+        const profileResponse = await fetch(`/api/profiles/${user.id}`);
+        if (profileResponse.ok) {
+          const profileData = await profileResponse.json();
+          userRole = profileData.role || 'admin';
+          userProfileId = profileData.id;
+        }
+      } catch (error) {
+        console.error("Error getting user profile:", error);
+      }
+      
+      // Fetch products based on user role
+      let productsData = null;
+      let productsError = null;
+      
+      if (userRole === 'admin') {
+        // Admin sees all products under their admin_id
+        const result = await supabase
+          .from('products')
+          .select('*')
+          .eq('admin_id', user.id);
+        productsData = result.data;
+        productsError = result.error;
+      } else if (userRole === 'manager') {
+        // Manager sees products from orders by their assigned merchandisers
+        if (userProfileId) {
+          const { data: managedMerchandisers } = await supabase
+            .from('manager_managed_merchandisers')
+            .select('merchandiser_id')
+            .eq('manager_id', userProfileId);
+          
+          if (managedMerchandisers && managedMerchandisers.length > 0) {
+            const merchandiserIds = managedMerchandisers.map(mm => mm.merchandiser_id);
+            
+            // Get visits from these merchandisers
+            const { data: visits } = await supabase
+              .from('visits')
+              .select('questionnaire_data')
+              .in('merchandiserid', merchandiserIds);
+            
+            if (visits && visits.length > 0) {
+              // Extract product IDs from questionnaire data
+              const productIds = new Set();
+              visits.forEach(visit => {
+                if (visit.questionnaire_data) {
+                  try {
+                    const questionnaire = typeof visit.questionnaire_data === 'string'
+                      ? JSON.parse(visit.questionnaire_data)
+                      : visit.questionnaire_data;
+                    
+                    if (questionnaire.order && questionnaire.order.items) {
+                      questionnaire.order.items.forEach((item: any) => {
+                        if (item.product_id) {
+                          productIds.add(item.product_id);
+                        }
+                      });
+                    }
+                  } catch (e) {
+                    console.error("Error parsing questionnaire data:", e);
+                  }
+                }
+              });
+              
+              if (productIds.size > 0) {
+                const uniqueProductIds = Array.from(productIds);
+                
+                // Fetch product details for these product IDs
+                const result = await supabase
+                  .from('products')
+                  .select('*')
+                  .in('id', uniqueProductIds);
+                productsData = result.data;
+                productsError = result.error;
+              } else {
+                productsData = [];
+                productsError = null;
+              }
+            } else {
+              productsData = [];
+              productsError = null;
+            }
+          } else {
+            productsData = [];
+            productsError = null;
+          }
+        } else {
+          productsData = [];
+          productsError = null;
+        }
+      } else {
+        // Other roles cannot access products
+        productsData = [];
+        productsError = null;
+      }
       
       if (productsError) {
         console.error("Error fetching products:", productsError.message, productsError);
@@ -77,15 +170,15 @@ export default function ProductsPage() {
       } else {
         console.log("Fetched products:", productsData);
   
-  // Make sure products have consistent property names
+        // Make sure products have consistent property names
         const normalizedProducts = (productsData || []).map(product => ({
-    ...product,
-    // Ensure max_discount and is_active have default values if missing
-    max_discount: product.max_discount || 0,
-    is_active: product.is_active === undefined ? true : product.is_active,
-    // Ensure mrp is a number
-    mrp: typeof product.mrp === 'number' ? product.mrp : parseFloat(product.mrp) || 0
-  }));
+          ...product,
+          // Ensure max_discount and is_active have default values if missing
+          max_discount: product.max_discount || 0,
+          is_active: product.is_active === undefined ? true : product.is_active,
+          // Ensure mrp is a number
+          mrp: typeof product.mrp === 'number' ? product.mrp : parseFloat(product.mrp) || 0
+        }));
   
         setProducts(normalizedProducts);
         
@@ -224,6 +317,7 @@ export default function ProductsPage() {
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead>S.No</TableHead>
               <TableHead>Product</TableHead>
               <TableHead>Category</TableHead>
               <TableHead>MRP</TableHead>
@@ -236,8 +330,9 @@ export default function ProductsPage() {
           </TableHeader>
           <TableBody>
               {filteredProducts.length > 0 ? (
-                filteredProducts.map((product) => (
+                filteredProducts.map((product, index) => (
                 <TableRow key={product.id}>
+                  <TableCell className="font-medium text-center">{index + 1}</TableCell>
                   <TableCell>
                     <div className="flex items-center gap-3">
                       <img 

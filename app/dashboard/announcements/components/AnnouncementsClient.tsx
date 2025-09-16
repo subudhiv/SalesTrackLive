@@ -9,13 +9,17 @@ import {
   Table, TableBody, TableCell, TableHead, 
   TableHeader, TableRow 
 } from "@/components/ui/table";
-import { BellRing, Plus, RefreshCw, Search, Upload, X } from "lucide-react";
+import { BellRing, Plus, RefreshCw, Search, Upload, X, FileSpreadsheet, FileText, FileType } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
+import * as XLSX from 'xlsx';
+import { saveAs } from 'file-saver';
 
 interface Announcement {
   id: string;
@@ -174,6 +178,7 @@ export default function AnnouncementsClient() {
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/50">
+              <TableHead className="font-medium">S.No</TableHead>
               <TableHead className="font-medium">Title</TableHead>
               <TableHead className="font-medium">Date</TableHead>
               <TableHead className="font-medium">Status</TableHead>
@@ -182,8 +187,9 @@ export default function AnnouncementsClient() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {announcements.map((announcement) => (
+            {announcements.map((announcement, index) => (
               <TableRow key={announcement.id} className="hover:bg-muted/30">
+                <TableCell className="font-medium text-center">{index + 1}</TableCell>
                 <TableCell>
                   <div className="font-medium">
                     {announcement.title}
@@ -389,8 +395,124 @@ export default function AnnouncementsClient() {
     }
   };
 
+  // Export functions
+  const exportToExcel = () => {
+    const workbook = XLSX.utils.book_new();
+    
+    // Announcements Sheet
+    const announcementsData = filteredAnnouncements.map(announcement => ({
+      'Title': announcement.title,
+      'Message': announcement.message,
+      'Priority': announcement.priority || 'normal',
+      'Target Role': announcement.target_role || 'all',
+      'Is Active': announcement.is_active ? 'Yes' : 'No',
+      'Created By': announcement.profiles?.fullname || 'Unknown',
+      'Created At': announcement.createdat ? formatDate(announcement.createdat) : 'N/A',
+      'Updated At': announcement.updatedat ? formatDate(announcement.updatedat) : 'N/A',
+      'Read Count': announcement.announcement_reads?.length || 0,
+      'Image URL': announcement.image_url || 'N/A'
+    }));
+    const announcementsSheet = XLSX.utils.json_to_sheet(announcementsData);
+    XLSX.utils.book_append_sheet(workbook, announcementsSheet, 'Announcements');
+    
+    // Summary Sheet
+    const summaryData = [
+      { 'Metric': 'Total Announcements', 'Value': announcements.length },
+      { 'Metric': 'Active Announcements', 'Value': announcements.filter(a => a.is_active).length },
+      { 'Metric': 'Inactive Announcements', 'Value': announcements.filter(a => !a.is_active).length },
+      { 'Metric': 'High Priority Announcements', 'Value': announcements.filter(a => a.priority === 'high').length },
+      { 'Metric': 'Normal Priority Announcements', 'Value': announcements.filter(a => a.priority === 'normal').length },
+      { 'Metric': 'Low Priority Announcements', 'Value': announcements.filter(a => a.priority === 'low').length },
+      { 'Metric': 'Total Read Rate', 'Value': `${calculateReadRate()}%` }
+    ];
+    const summarySheet = XLSX.utils.json_to_sheet(summaryData);
+    XLSX.utils.book_append_sheet(workbook, summarySheet, 'Summary');
+    
+    const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
+    const dataBlob = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    saveAs(dataBlob, `announcements-report-${new Date().toISOString().split('T')[0]}.xlsx`);
+  };
+
+  const exportToPDF = async () => {
+    const element = document.getElementById('announcements-content');
+    if (!element) return;
+    
+    const canvas = await html2canvas(element, {
+      scale: 2,
+      useCORS: true,
+      allowTaint: true
+    });
+    
+    const imgData = canvas.toDataURL('image/png');
+    const pdf = new jsPDF('p', 'mm', 'a4');
+    const imgWidth = 210;
+    const pageHeight = 295;
+    const imgHeight = (canvas.height * imgWidth) / canvas.width;
+    let heightLeft = imgHeight;
+    let position = 0;
+    
+    pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+    heightLeft -= pageHeight;
+    
+    while (heightLeft >= 0) {
+      position = heightLeft - imgHeight;
+      pdf.addPage();
+      pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+      heightLeft -= pageHeight;
+    }
+    
+    pdf.save(`announcements-report-${new Date().toISOString().split('T')[0]}.pdf`);
+  };
+
+  const exportToWord = () => {
+    let content = `
+      <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+      <head>
+        <meta charset='utf-8'>
+        <title>Announcements Report</title>
+      </head>
+      <body>
+        <h1>Announcements Report</h1>
+        <p>Generated on: ${new Date().toLocaleDateString()}</p>
+        
+        <h2>Summary</h2>
+        <ul>
+          <li>Total Announcements: ${announcements.length}</li>
+          <li>Active Announcements: ${announcements.filter(a => a.is_active).length}</li>
+          <li>Inactive Announcements: ${announcements.filter(a => !a.is_active).length}</li>
+          <li>High Priority Announcements: ${announcements.filter(a => a.priority === 'high').length}</li>
+          <li>Normal Priority Announcements: ${announcements.filter(a => a.priority === 'normal').length}</li>
+          <li>Low Priority Announcements: ${announcements.filter(a => a.priority === 'low').length}</li>
+          <li>Total Read Rate: ${calculateReadRate()}%</li>
+        </ul>
+        
+        <h2>Announcement Details</h2>
+    `;
+    
+    filteredAnnouncements.forEach(announcement => {
+      content += `
+        <h3>${announcement.title}</h3>
+        <p><strong>Message:</strong> ${announcement.message}</p>
+        <p><strong>Priority:</strong> ${announcement.priority || 'normal'}</p>
+        <p><strong>Target Role:</strong> ${announcement.target_role || 'all'}</p>
+        <p><strong>Is Active:</strong> ${announcement.is_active ? 'Yes' : 'No'}</p>
+        <p><strong>Created By:</strong> ${announcement.profiles?.fullname || 'Unknown'}</p>
+        <p><strong>Created At:</strong> ${announcement.createdat ? formatDate(announcement.createdat) : 'N/A'}</p>
+        <p><strong>Updated At:</strong> ${announcement.updatedat ? formatDate(announcement.updatedat) : 'N/A'}</p>
+        <p><strong>Read Count:</strong> ${announcement.announcement_reads?.length || 0}</p>
+        <p><strong>Image URL:</strong> ${announcement.image_url || 'N/A'}</p>
+        <hr>
+      `;
+    });
+    
+    content += `</body></html>`;
+    
+    const blob = new Blob([content], { type: 'application/msword' });
+    saveAs(blob, `announcements-report-${new Date().toISOString().split('T')[0]}.doc`);
+  };
+
   return (
-    <div className="container mx-auto py-6 space-y-8">
+    <div className="container mx-auto py-6 space-y-8" id="announcements-content">
       <div className="flex justify-between items-center">
         <h1 className="text-3xl font-bold">Announcements</h1>
         

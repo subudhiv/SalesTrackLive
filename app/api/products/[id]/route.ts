@@ -7,9 +7,9 @@ const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 const adminClient = createClient(supabaseUrl, supabaseServiceKey);
 
 // GET handler to fetch a single product by ID
-export async function GET(request: Request, { params }: { params: { id: string } }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const { id } = params;
+    const { id } = await params;
     console.log(`GET /api/products/${id} - Fetching product`);
     
     const { data, error } = await adminClient
@@ -41,9 +41,9 @@ export async function GET(request: Request, { params }: { params: { id: string }
 }
 
 // PUT handler to update a product
-export async function PUT(request: Request, { params }: { params: { id: string } }) {
+export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const { id } = params;
+    const { id } = await params;
     console.log(`PUT /api/products/${id} - Updating product`);
     
     // Parse request body
@@ -85,9 +85,9 @@ export async function PUT(request: Request, { params }: { params: { id: string }
 }
 
 // DELETE handler to delete a product
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const { id } = params;
+    const { id } = await params;
     console.log(`DELETE /api/products/${id} - Deleting product`);
     
     // First check if the product exists

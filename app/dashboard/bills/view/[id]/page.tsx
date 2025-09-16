@@ -397,26 +397,44 @@ export default function BillDetailsPage() {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                {bill.bill_items && bill.bill_items.items && bill.bill_items.items.length > 0 ? (
+                {bill.bill_items && (bill.bill_items.items || Array.isArray(bill.bill_items)) && (bill.bill_items.items?.length > 0 || bill.bill_items.length > 0) ? (
                   <div className="border rounded-lg overflow-hidden">
                     <table className="w-full">
                       <thead className="bg-muted/50">
                         <tr>
                           <th className="text-left p-3 font-medium">Product</th>
                           <th className="text-center p-3 font-medium">Quantity</th>
-                          <th className="text-right p-3 font-medium">Unit Price</th>
+                          <th className="text-right p-3 font-medium">MRP</th>
+                          <th className="text-right p-3 font-medium">Sale Price</th>
+                          <th className="text-right p-3 font-medium">Discount</th>
                           <th className="text-right p-3 font-medium">Total</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {bill.bill_items.items.map((item: any, index: number) => (
-                          <tr key={index} className="border-t">
-                            <td className="p-3">{item.name || item.product_name || 'Product'}</td>
-                            <td className="p-3 text-center">{item.quantity}</td>
-                            <td className="p-3 text-right">₹{Number(item.sale_price || 0).toFixed(2)}</td>
-                            <td className="p-3 text-right font-medium">₹{Number((item.sale_price || 0) * (item.quantity || 0)).toFixed(2)}</td>
-                          </tr>
-                        ))}
+                        {(bill.bill_items.items || bill.bill_items).map((item: any, index: number) => {
+                          const mrp = Number(item.mrp || 0);
+                          const salePrice = Number(item.sale_price || item.sale_price_text || 0);
+                          const discount = Number(item.discount || 0);
+                          const quantity = Number(item.quantity || 0);
+                          
+                          // Business Logic: Discount is applied on Sale Price, not MRP
+                          // If no sale_price provided, use MRP as base
+                          const basePrice = salePrice || mrp;
+                          const discountAmount = (basePrice * discount) / 100;
+                          const finalPrice = basePrice - discountAmount;
+                          const total = finalPrice * quantity;
+                          
+                          return (
+                            <tr key={index} className="border-t">
+                              <td className="p-3">{item.name || item.product_name || 'Product'}</td>
+                              <td className="p-3 text-center">{quantity}</td>
+                              <td className="p-3 text-right">₹{mrp.toFixed(2)}</td>
+                              <td className="p-3 text-right">₹{basePrice.toFixed(2)}</td>
+                              <td className="p-3 text-right">{discount}%</td>
+                              <td className="p-3 text-right font-medium">₹{total.toFixed(2)}</td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>

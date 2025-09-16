@@ -197,7 +197,7 @@ export default function LandingPage() {
       name: "Sarah Johnson",
       role: "Sales Manager",
       company: "TechCorp Solutions",
-      content: "Adishtu has transformed our sales operations. The real-time tracking and analytics have increased our team's productivity by 40% and enabled us to make data-driven decisions that have significantly boosted our revenue.",
+              content: "SalesTrackLive has transformed our sales operations. The real-time tracking and analytics have increased our team's productivity by 40% and enabled us to make data-driven decisions that have significantly boosted our revenue.",
       rating: 5,
       image: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?ixlib=rb-1.2.1&auto=format&fit=crop&w=200&q=80"
     },
@@ -205,7 +205,7 @@ export default function LandingPage() {
       name: "Michael Chen",
       role: "Operations Director",
       company: "Global Retail Inc",
-      content: "The inventory management and field force tracking features are game-changers. We've reduced stockouts by 60% and improved field team efficiency by 35%. I can't imagine managing our operations without Adishtu now.",
+      content: "The inventory management and field force tracking features are game-changers. We've reduced stockouts by 60% and improved field team efficiency by 35%. I can't imagine managing our operations without SalesTrackLive now.",
       rating: 5,
       image: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?ixlib=rb-1.2.1&auto=format&fit=crop&w=200&q=80"
     },
@@ -213,7 +213,7 @@ export default function LandingPage() {
       name: "Priya Patel",
       role: "Business Owner",
       company: "Patel Enterprises",
-      content: "Easy to use, powerful features, and excellent support. Adishtu has streamlined our entire sales process. The mobile app ensures my team stays connected even in remote areas with poor connectivity. Worth every penny!",
+      content: "Easy to use, powerful features, and excellent support. SalesTrackLive has streamlined our entire sales process. The mobile app ensures my team stays connected even in remote areas with poor connectivity. Worth every penny!",
       rating: 5,
       image: "https://images.unsplash.com/photo-1619055236858-de8ef79e4a74?ixlib=rb-1.2.1&auto=format&fit=crop&w=200&q=80"
     }
@@ -242,7 +242,7 @@ export default function LandingPage() {
           <div className="flex justify-between items-center h-16 md:h-20">
             <div className="flex items-center">
               <div className="flex-shrink-0">
-                <h1 className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 text-transparent bg-clip-text">Adishtu</h1>
+                <h1 className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 text-transparent bg-clip-text">SalesTrackLive</h1>
               </div>
               
               {/* Desktop Nav Links */}
@@ -370,7 +370,7 @@ export default function LandingPage() {
                         <div className="w-3 h-3 rounded-full bg-yellow-500"></div>
                         <div className="w-3 h-3 rounded-full bg-green-500"></div>
                       </div>
-                      <div className="ml-3 text-xs text-slate-400">Adishtu Field Force Dashboard</div>
+                      <div className="ml-3 text-xs text-slate-400">SalesTrackLive Dashboard</div>
                     </div>
                   </div>
                   <div className="relative">
@@ -428,7 +428,7 @@ export default function LandingPage() {
               Proven Results That Drive Growth
             </h2>
             <p className="text-lg text-slate-600 dark:text-slate-300 max-w-3xl mx-auto">
-              See the measurable impact Adishtu delivers for sales teams and field operations
+              See the measurable impact SalesTrackLive delivers for sales teams and field operations
             </p>
           </div>
           
@@ -483,7 +483,7 @@ export default function LandingPage() {
               Everything You Need to <span className="bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-purple-600">Succeed</span>
             </h2>
             <p className="text-xl text-slate-600 dark:text-slate-300">
-              From field force tracking to advanced analytics, Adishtu provides all the tools 
+              From field force tracking to advanced analytics, SalesTrackLive provides all the tools 
               you need to manage your sales operations effectively.
             </p>
           </div>
@@ -530,7 +530,7 @@ export default function LandingPage() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
             <div>
               <h2 className="text-3xl md:text-4xl font-bold text-slate-900 dark:text-white mb-6">
-                Why Choose Adishtu?
+                Why Choose SalesTrackLive?
               </h2>
               <div className="space-y-6">
                 <div className="flex items-start space-x-4">
@@ -616,7 +616,7 @@ export default function LandingPage() {
               Trusted by Sales Teams <span className="bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-purple-600">Worldwide</span>
             </h2>
             <p className="text-xl text-slate-600 dark:text-slate-300 max-w-3xl mx-auto">
-              See what our customers have to say about how Adishtu has transformed their sales operations
+              See what our customers have to say about how SalesTrackLive has transformed their sales operations
             </p>
           </div>
           
@@ -733,7 +733,7 @@ export default function LandingPage() {
             
             <p className="text-xl text-blue-100 mb-10 max-w-2xl mx-auto">
               Join thousands of sales teams who have already improved their productivity 
-              and revenue with Adishtu. Start your 14-day free trial today.
+                              and revenue with SalesTrackLive. Start your 14-day free trial today.
             </p>
             
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
@@ -778,7 +778,7 @@ export default function LandingPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-12 md:gap-8">
             <div className="lg:col-span-2">
               <div className="flex items-center">
-                <h3 className="text-2xl font-bold bg-gradient-to-r from-blue-400 to-purple-400 text-transparent bg-clip-text">Adishtu</h3>
+                <h3 className="text-2xl font-bold bg-gradient-to-r from-blue-400 to-purple-400 text-transparent bg-clip-text">SalesTrackLive</h3>
                 <Badge className="ml-3 bg-blue-500/20 text-blue-300 hover:bg-blue-500/30">v1.4.2</Badge>
               </div>
               <p className="text-slate-400 mt-4 max-w-md">
@@ -843,7 +843,7 @@ export default function LandingPage() {
           </div>
           
           <div className="border-t border-slate-800 mt-12 pt-8 flex flex-col md:flex-row md:justify-between items-center text-slate-400 text-sm">
-            <p>&copy; {new Date().getFullYear()} Adishtu. All rights reserved.</p>
+                          <p>&copy; {new Date().getFullYear()} Adishtu Tec Lab. All rights reserved.</p>
             <div className="flex space-x-6 mt-4 md:mt-0">
               <Link href="#" className="hover:text-blue-400 transition-colors">Privacy Policy</Link>
               <Link href="#" className="hover:text-blue-400 transition-colors">Terms of Service</Link>

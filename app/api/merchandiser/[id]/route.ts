@@ -33,9 +33,9 @@ interface ChangeRecord {
   to: any;
 }
 
-export async function PUT(request: Request, { params }: { params: { id: string } }) {
+export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const { id } = params;
+    const { id } = await params;
     console.log(`PUT /api/merchandiser/${id} - Updating merchandiser`);
     
     // Parse the request body

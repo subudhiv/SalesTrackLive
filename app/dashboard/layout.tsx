@@ -23,7 +23,11 @@ import {
   LineChart,
   CalendarCheck,
   Calendar,
-  Receipt
+  Receipt,
+  Trophy,
+  Target,
+  Award,
+  BarChart3
 } from "lucide-react";
 import AuthGuard from "@/app/components/auth-guard";
 import SignOutButton from "@/app/components/sign-out-button";
@@ -98,7 +102,10 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           {/* Sidebar Header with Logo and Theme Toggle */}
           <div className="flex items-center justify-between p-4 border-b border-border">
             {!isSidebarCollapsed ? (
-              <div className="font-bold text-xl">Adishtu</div>
+              <div className="flex flex-col">
+                <div className="font-bold text-xl text-primary">SalesTrackLive</div>
+                <div className="text-xs text-muted-foreground">by Adishtu Tec Lab</div>
+              </div>
             ) : (
               <div className="w-full flex justify-center">
                 <ThemeToggle />
@@ -142,12 +149,42 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
             
             <Separator className="my-4" />
             
-            <NavItem href="/dashboard/field-force" icon={MapPin} label="Field Force" />
-            <NavItem href="/dashboard/attendance" icon={CalendarCheck} label="Attendance" />
-            <NavItem href="/dashboard/leave-requests" icon={Calendar} label="Leave Requests" />
-            <NavItem href="/dashboard/announcements" icon={BellRing} label="Announcements" />
-            <NavItem href="/dashboard/expenses" icon={FileSpreadsheet} label="Expenses" />
-            <NavItem href="/dashboard/issues" icon={AlertCircle} label="Issues" />
+            {/* Tracking Section */}
+            <div className="space-y-1">
+              <div className={cn(
+                "flex items-center gap-2 px-3 py-2 text-sm font-medium text-muted-foreground",
+                isSidebarCollapsed && "justify-center px-2"
+              )}>
+                <MapPin className={cn("h-4 w-4", isSidebarCollapsed ? "mx-auto" : "")} />
+                {!isSidebarCollapsed && <span>Tracking</span>}
+              </div>
+              <div className="ml-4 space-y-1">
+                <NavItem href="/dashboard/field-force" icon={MapPin} label="Field Force" />
+                <NavItem href="/dashboard/attendance" icon={CalendarCheck} label="Attendance" />
+                <NavItem href="/dashboard/leave-requests" icon={Calendar} label="Leave Requests" />
+                <NavItem href="/dashboard/announcements" icon={BellRing} label="Announcements" />
+                <NavItem href="/dashboard/expenses" icon={FileSpreadsheet} label="Expenses" />
+                <NavItem href="/dashboard/issues" icon={AlertCircle} label="Issues" />
+              </div>
+            </div>
+            
+            <Separator className="my-4" />
+            
+            {/* Gamification Section */}
+            <div className="space-y-1">
+              <div className={cn(
+                "flex items-center gap-2 px-3 py-2 text-sm font-medium text-muted-foreground",
+                isSidebarCollapsed && "justify-center px-2"
+              )}>
+                <Trophy className={cn("h-4 w-4", isSidebarCollapsed ? "mx-auto" : "")} />
+                {!isSidebarCollapsed && <span>Gamification</span>}
+              </div>
+              <div className="ml-4 space-y-1">
+                <NavItem href="/dashboard/gamification/points" icon={Target} label="Points" />
+                <NavItem href="/dashboard/gamification/goals" icon={Award} label="Goals" />
+                <NavItem href="/dashboard/gamification/leaderboard" icon={BarChart3} label="Leaderboard" />
+              </div>
+            </div>
             
             <Separator className="my-4" />
             
