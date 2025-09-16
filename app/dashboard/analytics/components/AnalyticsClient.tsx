@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import MagicCard from "@/components/MagicCard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { 
@@ -558,65 +559,71 @@ export default function AnalyticsClient() {
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <div className="space-y-1">
-              <CardTitle className="text-sm font-medium">
-                Total Analysis Reports
-              </CardTitle>
-              <CardDescription>
-                All reports
-              </CardDescription>
-            </div>
-            <LineChart className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{data.salesAnalysis.length}</div>
-            <p className="text-xs text-muted-foreground">
-              Reports from field team
-            </p>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="59, 130, 246" clickEffect={true}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <div className="space-y-1">
+                <CardTitle className="text-sm font-medium">
+                  Total Analysis Reports
+                </CardTitle>
+                <CardDescription>
+                  All reports
+                </CardDescription>
+              </div>
+              <LineChart className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{data.salesAnalysis.length}</div>
+              <p className="text-xs text-muted-foreground">
+                Reports from field team
+              </p>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <div className="space-y-1">
-              <CardTitle className="text-sm font-medium">
-                Market Trends
-              </CardTitle>
-              <CardDescription>
-                Current market insights
-              </CardDescription>
-            </div>
-            <TrendingUp className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{data.marketTrends.length}</div>
-            <p className="text-xs text-muted-foreground">
-              Market trends identified
-            </p>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="34, 197, 94" clickEffect={true}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <div className="space-y-1">
+                <CardTitle className="text-sm font-medium">
+                  Market Trends
+                </CardTitle>
+                <CardDescription>
+                  Current market insights
+                </CardDescription>
+              </div>
+              <TrendingUp className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{data.marketTrends.length}</div>
+              <p className="text-xs text-muted-foreground">
+                Market trends identified
+              </p>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <div className="space-y-1">
-              <CardTitle className="text-sm font-medium">
-                Consumer Insights
-              </CardTitle>
-              <CardDescription>
-                Consumer behavior reports
-              </CardDescription>
-            </div>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{data.consumerInsights.length}</div>
-            <p className="text-xs text-muted-foreground">
-              Consumer feedback items
-            </p>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="168, 85, 247" clickEffect={true}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <div className="space-y-1">
+                <CardTitle className="text-sm font-medium">
+                  Consumer Insights
+                </CardTitle>
+                <CardDescription>
+                  Consumer behavior reports
+                </CardDescription>
+              </div>
+              <Users className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{data.consumerInsights.length}</div>
+              <p className="text-xs text-muted-foreground">
+                Consumer feedback items
+              </p>
+            </CardContent>
+          </Card>
+        </MagicCard>
       </div>
       
 

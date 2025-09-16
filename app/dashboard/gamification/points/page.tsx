@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import { useAuth } from "@/app/context/auth-context";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import MagicCard from "@/components/MagicCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -219,14 +220,15 @@ export default function PointsPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Activity Points */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Zap className="h-5 w-5" />
-              Activity Points
-            </CardTitle>
-            <CardDescription>Points awarded for different activities</CardDescription>
-          </CardHeader>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="59, 130, 246" clickEffect={true}>
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Zap className="h-5 w-5" />
+                Activity Points
+              </CardTitle>
+              <CardDescription>Points awarded for different activities</CardDescription>
+            </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div>
@@ -268,16 +270,18 @@ export default function PointsPage() {
             </div>
           </CardContent>
         </Card>
+        </MagicCard>
 
         {/* Insight Points */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Target className="h-5 w-5" />
-              Insight Points
-            </CardTitle>
-            <CardDescription>Points for market insights and analysis</CardDescription>
-          </CardHeader>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="34, 197, 94" clickEffect={true}>
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Target className="h-5 w-5" />
+                Insight Points
+              </CardTitle>
+              <CardDescription>Points for market insights and analysis</CardDescription>
+            </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div>
@@ -319,16 +323,18 @@ export default function PointsPage() {
             </div>
           </CardContent>
         </Card>
+        </MagicCard>
 
         {/* Achievement Points */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Award className="h-5 w-5" />
-              Achievement Points
-            </CardTitle>
-            <CardDescription>Points for special achievements</CardDescription>
-          </CardHeader>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="168, 85, 247" clickEffect={true}>
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Award className="h-5 w-5" />
+                Achievement Points
+              </CardTitle>
+              <CardDescription>Points for special achievements</CardDescription>
+            </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div>
@@ -352,16 +358,18 @@ export default function PointsPage() {
             </div>
           </CardContent>
         </Card>
+        </MagicCard>
 
         {/* Achievement Thresholds */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Trophy className="h-5 w-5" />
-              Achievement Thresholds
-            </CardTitle>
-            <CardDescription>Point thresholds for different achievement levels</CardDescription>
-          </CardHeader>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="245, 158, 11" clickEffect={true}>
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Trophy className="h-5 w-5" />
+                Achievement Thresholds
+              </CardTitle>
+              <CardDescription>Point thresholds for different achievement levels</CardDescription>
+            </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-4">
               <div className="flex items-center gap-4">
@@ -415,6 +423,7 @@ export default function PointsPage() {
             </div>
           </CardContent>
         </Card>
+        </MagicCard>
       </div>
 
       {/* Status Toggle */}

@@ -6,6 +6,7 @@ import { createBrowserClient } from "@supabase/ssr";
 import { useAuth } from "@/app/context/auth-context";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import MagicCard from "@/components/MagicCard";
 import { Button } from "@/components/ui/button";
 import { 
   Table, TableBody, TableCell, TableHead, 
@@ -289,53 +290,61 @@ export default function FieldForceClient() {
         
         <TabsContent value="live" className="space-y-6 mt-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium">Active Merchandisers</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-center gap-2">
-                  <Users className="h-4 w-4 text-muted-foreground" />
-                  <div className="text-2xl font-bold">{activeCount}</div>
-                </div>
-              </CardContent>
-            </Card>
+            <MagicCard enableStars={true} enableBorderGlow={true} glowColor="59, 130, 246" clickEffect={true}>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium">Active Merchandisers</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex items-center gap-2">
+                    <Users className="h-4 w-4 text-muted-foreground" />
+                    <div className="text-2xl font-bold">{activeCount}</div>
+                  </div>
+                </CardContent>
+              </Card>
+            </MagicCard>
             
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium">Stores Visited Today</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-center gap-2">
-                  <MapPin className="h-4 w-4 text-muted-foreground" />
-                  <div className="text-2xl font-bold">{storesVisitedToday}</div>
-                </div>
-              </CardContent>
-            </Card>
+            <MagicCard enableStars={true} enableBorderGlow={true} glowColor="34, 197, 94" clickEffect={true}>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium">Stores Visited Today</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex items-center gap-2">
+                    <MapPin className="h-4 w-4 text-muted-foreground" />
+                    <div className="text-2xl font-bold">{storesVisitedToday}</div>
+                  </div>
+                </CardContent>
+              </Card>
+            </MagicCard>
             
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium">Total Distance</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-center gap-2">
-                  <PieChart className="h-4 w-4 text-muted-foreground" />
-                  <div className="text-2xl font-bold">{totalDistance} km</div>
-                </div>
-              </CardContent>
-            </Card>
+            <MagicCard enableStars={true} enableBorderGlow={true} glowColor="168, 85, 247" clickEffect={true}>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium">Total Distance</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex items-center gap-2">
+                    <PieChart className="h-4 w-4 text-muted-foreground" />
+                    <div className="text-2xl font-bold">{totalDistance} km</div>
+                  </div>
+                </CardContent>
+              </Card>
+            </MagicCard>
           </div>
           
           <div className="grid grid-cols-1 gap-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Live Location Tracking</CardTitle>
-                <CardDescription>Real-time location of your merchandisers</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <MapWrapper />
-              </CardContent>
-            </Card>
+            <MagicCard enableStars={true} enableBorderGlow={true} glowColor="14, 165, 233" clickEffect={true}>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Live Location Tracking</CardTitle>
+                  <CardDescription>Real-time location of your merchandisers</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <MapWrapper />
+                </CardContent>
+              </Card>
+            </MagicCard>
           </div>
           
           <div className="grid grid-cols-1 gap-6">

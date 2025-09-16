@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import MagicCard from "@/components/MagicCard";
 import { 
   Calendar, 
   Check, 
@@ -377,53 +378,61 @@ export default function BillsPage() {
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-        <Card className={activeTab === 'pending' ? 'ring-2 ring-primary ring-offset-2' : ''}>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Pending</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center gap-2">
-              <Clock className="h-4 w-4 text-yellow-600" />
-              <div className="text-2xl font-bold">{pendingCount}</div>
-            </div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="245, 158, 11" clickEffect={true}>
+          <Card className={activeTab === 'pending' ? 'ring-2 ring-primary ring-offset-2' : ''}>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">Pending</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center gap-2">
+                <Clock className="h-4 w-4 text-yellow-600" />
+                <div className="text-2xl font-bold">{pendingCount}</div>
+              </div>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card className={activeTab === 'paid' ? 'ring-2 ring-primary ring-offset-2' : ''}>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Paid</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center gap-2">
-              <Check className="h-4 w-4 text-green-600" />
-              <div className="text-2xl font-bold">{paidCount}</div>
-            </div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="34, 197, 94" clickEffect={true}>
+          <Card className={activeTab === 'paid' ? 'ring-2 ring-primary ring-offset-2' : ''}>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">Paid</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center gap-2">
+                <Check className="h-4 w-4 text-green-600" />
+                <div className="text-2xl font-bold">{paidCount}</div>
+              </div>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card className={activeTab === 'overdue' ? 'ring-2 ring-primary ring-offset-2' : ''}>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Overdue</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 text-red-600" />
-              <div className="text-2xl font-bold">{overdueCount}</div>
-            </div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="239, 68, 68" clickEffect={true}>
+          <Card className={activeTab === 'overdue' ? 'ring-2 ring-primary ring-offset-2' : ''}>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">Overdue</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 text-red-600" />
+                <div className="text-2xl font-bold">{overdueCount}</div>
+              </div>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card className={activeTab === 'all' ? 'ring-2 ring-primary ring-offset-2' : ''}>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Total</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center gap-2">
-              <FileText className="h-4 w-4 text-blue-600" />
-              <div className="text-2xl font-bold">{bills.length}</div>
-            </div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="59, 130, 246" clickEffect={true}>
+          <Card className={activeTab === 'all' ? 'ring-2 ring-primary ring-offset-2' : ''}>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">Total</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center gap-2">
+                <FileText className="h-4 w-4 text-blue-600" />
+                <div className="text-2xl font-bold">{bills.length}</div>
+              </div>
+            </CardContent>
+          </Card>
+        </MagicCard>
       </div>
       
       <div className="flex flex-col md:flex-row gap-4 items-start">

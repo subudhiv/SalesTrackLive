@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import IssuesClient from "./components/IssuesClient";
 
+import MagicCard from "@/components/MagicCard";
 export default function IssuesPage() {
   return (
     <Suspense fallback={
