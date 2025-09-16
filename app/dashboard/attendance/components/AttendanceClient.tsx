@@ -7,6 +7,7 @@ import { useAuth } from "@/app/context/auth-context";
 import { format, isValid, parseISO, subDays } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import MagicCard from "@/components/MagicCard";
 import { Calendar } from "@/components/ui/calendar";
 import { 
   Table, TableBody, TableCell, TableHead, 
@@ -468,48 +469,55 @@ export default function AttendanceClient() {
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Present</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center gap-2">
-              <Users className="h-4 w-4 text-green-600" />
-              <div className="text-2xl font-bold">{presentCount}</div>
-            </div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="34, 197, 94" clickEffect={true}>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">Present</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center gap-2">
+                <Users className="h-4 w-4 text-green-600" />
+                <div className="text-2xl font-bold">{presentCount}</div>
+              </div>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Absent</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center gap-2">
-              <Users className="h-4 w-4 text-red-600" />
-              <div className="text-2xl font-bold">{absentCount}</div>
-            </div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="239, 68, 68" clickEffect={true}>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">Absent</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center gap-2">
+                <Users className="h-4 w-4 text-red-600" />
+                <div className="text-2xl font-bold">{absentCount}</div>
+              </div>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Late</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center gap-2">
-              <Users className="h-4 w-4 text-yellow-600" />
-              <div className="text-2xl font-bold">{lateCount}</div>
-            </div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="245, 158, 11" clickEffect={true}>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">Late</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center gap-2">
+                <Users className="h-4 w-4 text-yellow-600" />
+                <div className="text-2xl font-bold">{lateCount}</div>
+              </div>
+            </CardContent>
+          </Card>
+        </MagicCard>
       </div>
       
-      <Card>
-        <CardHeader>
-          <CardTitle>Attendance Records</CardTitle>
-          <CardDescription>View and filter attendance records for your team</CardDescription>
-        </CardHeader>
+      <MagicCard enableStars={true} enableBorderGlow={true} glowColor="59, 130, 246" clickEffect={true}>
+        <Card>
+          <CardHeader>
+            <CardTitle>Attendance Records</CardTitle>
+            <CardDescription>View and filter attendance records for your team</CardDescription>
+          </CardHeader>
         <CardContent>
           <div className="flex flex-col md:flex-row gap-4 mb-6">
             <div className="flex flex-col gap-2 min-w-[200px]">
@@ -678,6 +686,7 @@ export default function AttendanceClient() {
           )}
         </CardContent>
       </Card>
+      </MagicCard>
       
       <div className="text-right text-sm text-muted-foreground">
         Showing {filteredAttendance.length} of {attendanceRecords.length} records

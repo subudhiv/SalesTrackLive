@@ -23,6 +23,7 @@ import {
 import { Calendar, MapPin, Store, User, Search, ArrowLeft, RefreshCw, XCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 
+import MagicCard from "@/components/MagicCard";
 interface Visit {
   id: string;
   visitdate: string;
@@ -398,64 +399,71 @@ export default function VisitsPage() {
       
       {/* Metrics Cards */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Visits</CardTitle>
-            <div className="h-4 w-4 text-muted-foreground">
-              <Store className="h-4 w-4" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{totalVisits}</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              {visitsThisMonth} this month
-            </p>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="59, 130, 246" clickEffect={true}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Total Visits</CardTitle>
+              <div className="h-4 w-4 text-muted-foreground">
+                <Store className="h-4 w-4" />
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{totalVisits}</div>
+              <p className="text-xs text-muted-foreground mt-1">
+                {visitsThisMonth} this month
+              </p>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Completion Rate</CardTitle>
-            <div className="h-4 w-4 text-green-500">
-              <Calendar className="h-4 w-4" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{completionRate}%</div>
-            <div className="mt-2 h-2 w-full bg-gray-200 rounded-full overflow-hidden">
-              <div 
-                className="h-full bg-green-500 rounded-full" 
-                style={{ width: `${completionRate}%` }}
-              ></div>
-            </div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="34, 197, 94" clickEffect={true}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Completion Rate</CardTitle>
+              <div className="h-4 w-4 text-green-500">
+                <Calendar className="h-4 w-4" />
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{completionRate}%</div>
+              <div className="mt-2 h-2 w-full bg-gray-200 rounded-full overflow-hidden">
+                <div 
+                  className="h-full bg-green-500 rounded-full" 
+                  style={{ width: `${completionRate}%` }}
+                ></div>
+              </div>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Stores Visited</CardTitle>
-            <div className="h-4 w-4 text-blue-500">
-              <MapPin className="h-4 w-4" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{uniqueStoresVisited}</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Unique stores
-            </p>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="14, 165, 233" clickEffect={true}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Stores Visited</CardTitle>
+              <div className="h-4 w-4 text-blue-500">
+                <MapPin className="h-4 w-4" />
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{uniqueStoresVisited}</div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Unique stores
+              </p>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Visit Status</CardTitle>
-            <div className="h-4 w-4 text-purple-500">
-              <User className="h-4 w-4" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <div className="flex items-center">
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="168, 85, 247" clickEffect={true}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Visit Status</CardTitle>
+              <div className="h-4 w-4 text-purple-500">
+                <User className="h-4 w-4" />
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="flex items-center">
                 <div className="w-3 h-3 rounded-full bg-green-500 mr-1"></div>
                 <span>Completed: {completedVisits}</span>
               </div>
@@ -474,6 +482,7 @@ export default function VisitsPage() {
             </div>
           </CardContent>
         </Card>
+        </MagicCard>
       </div>
       
       {merchandiser && (
