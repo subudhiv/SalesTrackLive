@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
+import MagicCard from "@/components/MagicCard";
 // Define types for our data
 interface StoreData {
   id: string;
@@ -527,103 +528,117 @@ export default function StoresPage() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Stores</CardTitle>
-            <Store className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{isLoading ? "..." : stores.length}</div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="59, 130, 246" clickEffect={true}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Total Stores</CardTitle>
+              <Store className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{isLoading ? "..." : stores.length}</div>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Active Stores</CardTitle>
-            <Layers className="h-4 w-4 text-green-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{isLoading ? "..." : activeStores.length}</div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="34, 197, 94" clickEffect={true}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Active Stores</CardTitle>
+              <Layers className="h-4 w-4 text-green-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{isLoading ? "..." : activeStores.length}</div>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Regions Covered</CardTitle>
-            <MapPin className="h-4 w-4 text-blue-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{isLoading ? "..." : regions.length}</div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="168, 85, 247" clickEffect={true}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Regions Covered</CardTitle>
+              <MapPin className="h-4 w-4 text-blue-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{isLoading ? "..." : regions.length}</div>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Stores Visited This Month</CardTitle>
-            <Calendar className="h-4 w-4 text-purple-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{isLoading ? "..." : storesVisitedThisMonth}</div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="147, 51, 234" clickEffect={true}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Stores Visited This Month</CardTitle>
+              <Calendar className="h-4 w-4 text-purple-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{isLoading ? "..." : storesVisitedThisMonth}</div>
+            </CardContent>
+          </Card>
+        </MagicCard>
       </div>
       
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm font-medium">Stores by Category</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <div className="flex justify-center items-center py-4">
-                <div className="animate-spin rounded-full h-6 w-6 border-t-2 border-b-2 border-primary"></div>
-              </div>
-            ) : storesByCategory.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No categories found</p>
-            ) : (
-            <ul className="space-y-2">
-              {storesByCategory.map(item => (
-                <li key={item.category} className="flex items-center justify-between">
-                  <span className="text-sm">{item.category}</span>
-                  <span className="font-medium">{item.count}</span>
-                </li>
-              ))}
-            </ul>
-            )}
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="59, 130, 246" clickEffect={true}>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-sm font-medium">Stores by Category</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <div className="flex justify-center items-center py-4">
+                  <div className="animate-spin rounded-full h-6 w-6 border-t-2 border-b-2 border-primary"></div>
+                </div>
+              ) : storesByCategory.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No categories found</p>
+              ) : (
+              <ul className="space-y-2">
+                {storesByCategory.map(item => (
+                  <li key={item.category} className="flex items-center justify-between">
+                    <span className="text-sm">{item.category}</span>
+                    <span className="font-medium">{item.count}</span>
+                  </li>
+                ))}
+              </ul>
+              )}
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm font-medium">Stores by Type</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ul className="space-y-2 max-h-40 overflow-y-auto">
-              {storesByType.map(item => (
-                <li key={item.type} className="flex items-center justify-between">
-                  <span className="text-sm">{formatStoreType(item.type)}</span>
-                  <span className="font-medium">{item.count}</span>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="34, 197, 94" clickEffect={true}>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-sm font-medium">Stores by Type</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ul className="space-y-2 max-h-40 overflow-y-auto">
+                {storesByType.map(item => (
+                  <li key={item.type} className="flex items-center justify-between">
+                    <span className="text-sm">{formatStoreType(item.type)}</span>
+                    <span className="font-medium">{item.count}</span>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm font-medium">Stores by Region</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ul className="space-y-2">
-              {storesByRegion.map(item => (
-                <li key={item.region} className="flex items-center justify-between">
-                  <span className="text-sm">{item.region}</span>
-                  <span className="font-medium">{item.count}</span>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="168, 85, 247" clickEffect={true}>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-sm font-medium">Stores by Region</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ul className="space-y-2">
+                {storesByRegion.map(item => (
+                  <li key={item.region} className="flex items-center justify-between">
+                    <span className="text-sm">{item.region}</span>
+                    <span className="font-medium">{item.count}</span>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        </MagicCard>
       </div>
 
       <div className="flex items-center justify-between gap-4">

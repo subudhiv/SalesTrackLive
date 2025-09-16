@@ -7,6 +7,8 @@ import { useAuth } from "@/app/context/auth-context";
 import { format, isValid, parseISO } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import MagicCard from "@/components/MagicCard";
+import PillNav from "@/components/PillNav";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
   Table, TableBody, TableCell, TableHead, 
@@ -62,6 +64,7 @@ export default function LeaveRequestsClient() {
       
       if (!user?.id) {
         console.error("No user ID available");
+        setLoading(false);
         return;
       }
       
@@ -520,53 +523,61 @@ export default function LeaveRequestsClient() {
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-        <Card className={activeTab === 'pending' ? 'ring-2 ring-primary ring-offset-2' : ''}>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Pending</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center gap-2">
-              <Clock className="h-4 w-4 text-yellow-600" />
-              <div className="text-2xl font-bold">{pendingCount}</div>
-            </div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="245, 158, 11" clickEffect={true}>
+          <Card className={activeTab === 'pending' ? 'ring-2 ring-primary ring-offset-2' : ''}>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">Pending</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center gap-2">
+                <Clock className="h-4 w-4 text-yellow-600" />
+                <div className="text-2xl font-bold">{pendingCount}</div>
+              </div>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card className={activeTab === 'approved' ? 'ring-2 ring-primary ring-offset-2' : ''}>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Approved</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center gap-2">
-              <Check className="h-4 w-4 text-green-600" />
-              <div className="text-2xl font-bold">{approvedCount}</div>
-            </div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="34, 197, 94" clickEffect={true}>
+          <Card className={activeTab === 'approved' ? 'ring-2 ring-primary ring-offset-2' : ''}>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">Approved</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center gap-2">
+                <Check className="h-4 w-4 text-green-600" />
+                <div className="text-2xl font-bold">{approvedCount}</div>
+              </div>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card className={activeTab === 'rejected' ? 'ring-2 ring-primary ring-offset-2' : ''}>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Rejected</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center gap-2">
-              <X className="h-4 w-4 text-red-600" />
-              <div className="text-2xl font-bold">{rejectedCount}</div>
-            </div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="239, 68, 68" clickEffect={true}>
+          <Card className={activeTab === 'rejected' ? 'ring-2 ring-primary ring-offset-2' : ''}>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">Rejected</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center gap-2">
+                <X className="h-4 w-4 text-red-600" />
+                <div className="text-2xl font-bold">{rejectedCount}</div>
+              </div>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card className={activeTab === 'all' ? 'ring-2 ring-primary ring-offset-2' : ''}>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Total</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center gap-2">
-              <Calendar className="h-4 w-4 text-blue-600" />
-              <div className="text-2xl font-bold">{leaveRequests.length}</div>
-            </div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="59, 130, 246" clickEffect={true}>
+          <Card className={activeTab === 'all' ? 'ring-2 ring-primary ring-offset-2' : ''}>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">Total</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center gap-2">
+                <Calendar className="h-4 w-4 text-blue-600" />
+                <div className="text-2xl font-bold">{leaveRequests.length}</div>
+              </div>
+            </CardContent>
+          </Card>
+        </MagicCard>
       </div>
       
       <div className="flex flex-col md:flex-row gap-4 items-start">
@@ -622,12 +633,38 @@ export default function LeaveRequestsClient() {
       </div>
       
       <Tabs value={activeTab} className="w-full">
-        <TabsList className="grid grid-cols-4 max-w-md">
-          <TabsTrigger value="pending" onClick={() => handleTabChange('pending')}>Pending</TabsTrigger>
-          <TabsTrigger value="approved" onClick={() => handleTabChange('approved')}>Approved</TabsTrigger>
-          <TabsTrigger value="rejected" onClick={() => handleTabChange('rejected')}>Rejected</TabsTrigger>
-          <TabsTrigger value="all" onClick={() => handleTabChange('all')}>All Requests</TabsTrigger>
-        </TabsList>
+        <div className="flex items-center justify-between">
+          <PillNav
+            items={[
+              {
+                label: "Pending",
+                href: "#pending",
+                ariaLabel: "View pending leave requests"
+              },
+              {
+                label: "Approved",
+                href: "#approved",
+                ariaLabel: "View approved leave requests"
+              },
+              {
+                label: "Rejected",
+                href: "#rejected",
+                ariaLabel: "View rejected leave requests"
+              },
+              {
+                label: "All Requests",
+                href: "#all",
+                ariaLabel: "View all leave requests"
+              }
+            ]}
+            activeHref={`#${activeTab}`}
+            className="relative"
+            onItemClick={(href) => {
+              const tab = href.replace('#', '');
+              handleTabChange(tab);
+            }}
+          />
+        </div>
         
         <TabsContent value="pending" className="space-y-6 mt-6">
           <Card>

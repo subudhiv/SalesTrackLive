@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import MagicCard from "@/components/MagicCard";
+import PillNav from "@/components/PillNav";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { 
@@ -59,6 +61,7 @@ export default function AnalyticsClient() {
   const [managerFilter, setManagerFilter] = useState<string>("all");
   const [merchandisers, setMerchandisers] = useState<any[]>([]);
   const [managers, setManagers] = useState<any[]>([]);
+  const [activeTab, setActiveTab] = useState<string>("sales");
 
   // Create Supabase client
   const supabaseClient = createBrowserClient(
@@ -558,65 +561,71 @@ export default function AnalyticsClient() {
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <div className="space-y-1">
-              <CardTitle className="text-sm font-medium">
-                Total Analysis Reports
-              </CardTitle>
-              <CardDescription>
-                All reports
-              </CardDescription>
-            </div>
-            <LineChart className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{data.salesAnalysis.length}</div>
-            <p className="text-xs text-muted-foreground">
-              Reports from field team
-            </p>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="59, 130, 246" clickEffect={true}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <div className="space-y-1">
+                <CardTitle className="text-sm font-medium">
+                  Total Analysis Reports
+                </CardTitle>
+                <CardDescription>
+                  All reports
+                </CardDescription>
+              </div>
+              <LineChart className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{data.salesAnalysis.length}</div>
+              <p className="text-xs text-muted-foreground">
+                Reports from field team
+              </p>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <div className="space-y-1">
-              <CardTitle className="text-sm font-medium">
-                Market Trends
-              </CardTitle>
-              <CardDescription>
-                Current market insights
-              </CardDescription>
-            </div>
-            <TrendingUp className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{data.marketTrends.length}</div>
-            <p className="text-xs text-muted-foreground">
-              Market trends identified
-            </p>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="34, 197, 94" clickEffect={true}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <div className="space-y-1">
+                <CardTitle className="text-sm font-medium">
+                  Market Trends
+                </CardTitle>
+                <CardDescription>
+                  Current market insights
+                </CardDescription>
+              </div>
+              <TrendingUp className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{data.marketTrends.length}</div>
+              <p className="text-xs text-muted-foreground">
+                Market trends identified
+              </p>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <div className="space-y-1">
-              <CardTitle className="text-sm font-medium">
-                Consumer Insights
-              </CardTitle>
-              <CardDescription>
-                Consumer behavior reports
-              </CardDescription>
-            </div>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{data.consumerInsights.length}</div>
-            <p className="text-xs text-muted-foreground">
-              Consumer feedback items
-            </p>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="168, 85, 247" clickEffect={true}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <div className="space-y-1">
+                <CardTitle className="text-sm font-medium">
+                  Consumer Insights
+                </CardTitle>
+                <CardDescription>
+                  Consumer behavior reports
+                </CardDescription>
+              </div>
+              <Users className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{data.consumerInsights.length}</div>
+              <p className="text-xs text-muted-foreground">
+                Consumer feedback items
+              </p>
+            </CardContent>
+          </Card>
+        </MagicCard>
       </div>
       
 
@@ -639,33 +648,39 @@ export default function AnalyticsClient() {
         </div>
       )}
       
-      <Tabs defaultValue="sales" className="w-full">
-        <TabsList className="inline-flex h-12 items-center justify-center rounded-lg bg-muted p-1 text-muted-foreground w-full max-w-4xl">
-          <TabsTrigger 
-            value="sales" 
-            className="inline-flex items-center justify-center whitespace-nowrap rounded-md px-6 py-2 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm hover:bg-background/50"
-          >
-            Sales Analysis
-          </TabsTrigger>
-          <TabsTrigger 
-            value="market" 
-            className="inline-flex items-center justify-center whitespace-nowrap rounded-md px-6 py-2 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm hover:bg-background/50"
-          >
-            Market Trends
-          </TabsTrigger>
-          <TabsTrigger 
-            value="consumer" 
-            className="inline-flex items-center justify-center whitespace-nowrap rounded-md px-6 py-2 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm hover:bg-background/50"
-          >
-            Consumer Insights
-          </TabsTrigger>
-          <TabsTrigger 
-            value="competitor" 
-            className="inline-flex items-center justify-center whitespace-nowrap rounded-md px-6 py-2 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm hover:bg-background/50"
-          >
-            Competitor Insights
-          </TabsTrigger>
-        </TabsList>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <div className="flex items-center justify-center mb-6">
+          <PillNav
+            items={[
+              {
+                label: "Sales Analysis",
+                href: "#sales",
+                ariaLabel: "View sales analysis reports"
+              },
+              {
+                label: "Market Trends",
+                href: "#market",
+                ariaLabel: "View market trends data"
+              },
+              {
+                label: "Consumer Insights",
+                href: "#consumer",
+                ariaLabel: "View consumer insights"
+              },
+              {
+                label: "Competitor Insights",
+                href: "#competitor",
+                ariaLabel: "View competitor insights"
+              }
+            ]}
+            activeHref={`#${activeTab}`}
+            className="relative"
+            onItemClick={(href) => {
+              const tab = href.replace('#', '');
+              setActiveTab(tab);
+            }}
+          />
+        </div>
         
         <TabsContent value="sales" className="space-y-6 mt-6">
           <Card>

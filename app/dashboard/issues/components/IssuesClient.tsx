@@ -7,6 +7,8 @@ import { useAuth } from "@/app/context/auth-context";
 import { format, isValid, parseISO } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import MagicCard from "@/components/MagicCard";
+import PillNav from "@/components/PillNav";
 import { 
   Table, TableBody, TableCell, TableHead, 
   TableHeader, TableRow 
@@ -423,45 +425,53 @@ export default function IssuesClient() {
       
       {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Open Issues</CardTitle>
-            <AlertTriangle className="h-4 w-4 text-red-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{summaryStats.open}</div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="239, 68, 68" clickEffect={true}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Open Issues</CardTitle>
+              <AlertTriangle className="h-4 w-4 text-red-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{summaryStats.open}</div>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">In Progress</CardTitle>
-            <Clock className="h-4 w-4 text-yellow-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{summaryStats.inProgress}</div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="245, 158, 11" clickEffect={true}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">In Progress</CardTitle>
+              <Clock className="h-4 w-4 text-yellow-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{summaryStats.inProgress}</div>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Resolved</CardTitle>
-            <CheckCircle className="h-4 w-4 text-green-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{summaryStats.resolved}</div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="34, 197, 94" clickEffect={true}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Resolved</CardTitle>
+              <CheckCircle className="h-4 w-4 text-green-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{summaryStats.resolved}</div>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">High Priority</CardTitle>
-            <AlertTriangle className="h-4 w-4 text-red-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{summaryStats.highPriority}</div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="168, 85, 247" clickEffect={true}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">High Priority</CardTitle>
+              <AlertTriangle className="h-4 w-4 text-red-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{summaryStats.highPriority}</div>
+            </CardContent>
+          </Card>
+        </MagicCard>
       </div>
       
       {/* Search and Filters */}
@@ -476,31 +486,37 @@ export default function IssuesClient() {
           />
         </div>
         
-        <div className="flex gap-2">
-          <Button
-            variant={statusFilter === 'all' || !statusFilter ? 'default' : 'outline'}
-            onClick={() => handleStatusFilter('all')}
-          >
-            All Issues
-          </Button>
-          <Button
-            variant={statusFilter === 'open' ? 'default' : 'outline'}
-            onClick={() => handleStatusFilter('open')}
-          >
-            Open
-          </Button>
-          <Button
-            variant={statusFilter === 'in_progress' ? 'default' : 'outline'}
-            onClick={() => handleStatusFilter('in_progress')}
-          >
-            In Progress
-          </Button>
-          <Button
-            variant={statusFilter === 'resolved' ? 'default' : 'outline'}
-            onClick={() => handleStatusFilter('resolved')}
-          >
-            Resolved
-          </Button>
+        <div className="flex items-center justify-end">
+          <PillNav
+            items={[
+              {
+                label: "All Issues",
+                href: "#all",
+                ariaLabel: "View all issues"
+              },
+              {
+                label: "Open",
+                href: "#open",
+                ariaLabel: "View open issues"
+              },
+              {
+                label: "In Progress",
+                href: "#in_progress",
+                ariaLabel: "View in progress issues"
+              },
+              {
+                label: "Resolved",
+                href: "#resolved",
+                ariaLabel: "View resolved issues"
+              }
+            ]}
+            activeHref={`#${statusFilter || 'all'}`}
+            className="relative"
+            onItemClick={(href) => {
+              const tab = href.replace('#', '');
+              handleStatusFilter(tab);
+            }}
+          />
         </div>
       </div>
       

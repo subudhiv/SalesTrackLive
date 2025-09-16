@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import MagicCard from "@/components/MagicCard";
 import { 
   MoreHorizontal, 
   Search,
@@ -48,6 +49,7 @@ import { DateRange } from "react-day-picker";
 import { format, isWithinInterval, parseISO, startOfDay, endOfDay } from "date-fns";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
+import PillNav from "@/components/PillNav";
 
 function getStatusIcon(status: string) {
   switch (status) {
@@ -231,62 +233,86 @@ export default function OrdersPage() {
       
       if (userRole === 'admin') {
         // Admin sees all orders under their admin_id
-        const result = await supabaseClient
-          .from('orders')
-          .select(`
-            *,
-            stores:store_id (
-              id,
-              name,
-              address,
-              city,
-              state
-            ),
-            profiles:merchandiser_id (
-              id,
-              fullname,
-              email
-            )
-          `)
-          .eq('admin_id', user.id)
-          .order('createdat', { ascending: false });
-        data = result.data;
-        error = result.error;
+        try {
+          const result = await supabaseClient
+            .from('orders')
+            .select(`
+              *,
+              stores:store_id (
+                id,
+                name,
+                address,
+                city,
+                state
+              ),
+              profiles:merchandiser_id (
+                id,
+                fullname,
+                email
+              )
+            `)
+            .eq('admin_id', user.id)
+            .order('createdat', { ascending: false });
+          data = result.data;
+          error = result.error;
+        } catch (queryError) {
+          console.error('Error in admin orders query:', queryError);
+          data = [];
+          error = queryError;
+        }
       } else if (userRole === 'manager') {
         // Manager sees orders from their assigned merchandisers
         if (userProfileId) {
-          const { data: managedMerchandisers } = await supabaseClient
+          const { data: managedMerchandisers, error: merchandiserError } = await supabaseClient
             .from('manager_managed_merchandisers')
             .select('merchandiser_id')
             .eq('manager_id', userProfileId);
           
-          if (managedMerchandisers && managedMerchandisers.length > 0) {
+          if (merchandiserError) {
+            console.error('Error fetching managed merchandisers:', merchandiserError);
+            data = [];
+            error = merchandiserError;
+          } else if (managedMerchandisers && managedMerchandisers.length > 0) {
             const merchandiserIds = managedMerchandisers.map(mm => mm.merchandiser_id);
             
             // Get orders from these merchandisers
-            const result = await supabaseClient
-              .from('orders')
-              .select(`
-                *,
-                stores:store_id (
-                  id,
-                  name,
-                  address,
-                  city,
-                  state
-                ),
-                profiles:merchandiser_id (
-                  id,
-                  fullname,
-                  email
-                )
-              `)
-              .in('merchandiser_id', merchandiserIds)
-              .eq('admin_id', user.id)
-              .order('createdat', { ascending: false });
-            data = result.data;
-            error = result.error;
+            try {
+              const result = await supabaseClient
+                .from('orders')
+                .select(`
+                  *,
+                  stores:store_id (
+                    id,
+                    name,
+                    address,
+                    city,
+                    state
+                  ),
+                  profiles:merchandiser_id (
+                    id,
+                    fullname,
+                    email
+                  )
+                `)
+                .in('merchandiser_id', merchandiserIds)
+                .eq('admin_id', user.id)
+                .order('createdat', { ascending: false });
+              data = result.data;
+              error = result.error;
+            } catch (queryError) {
+              console.error('Error in manager orders query:', queryError);
+              data = [];
+              error = queryError;
+            }
+          } else {
+            // No managed merchandisers found
+            data = [];
+            error = null;
           }
+        } else {
+          // No userProfileId available
+          data = [];
+          error = null;
         }
       } else {
         // Other roles cannot access orders
@@ -295,7 +321,12 @@ export default function OrdersPage() {
       }
       
       if (error) {
-        console.error('Error fetching orders:', error);
+        console.error('Error fetching orders:', {
+          message: error.message,
+          details: error.details,
+          hint: error.hint,
+          code: error.code
+        });
         setOrders([]);
         return;
       }
@@ -523,62 +554,87 @@ export default function OrdersPage() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Pending Orders</CardTitle>
-            <Clock className="h-4 w-4 text-yellow-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{isLoading ? "..." : pendingOrders}</div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="245, 158, 11" clickEffect={true}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Pending Orders</CardTitle>
+              <Clock className="h-4 w-4 text-yellow-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{isLoading ? "..." : pendingOrders}</div>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Delivered Orders</CardTitle>
-            <CheckCircle2 className="h-4 w-4 text-green-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{isLoading ? "..." : deliveredOrders}</div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="34, 197, 94" clickEffect={true}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Delivered Orders</CardTitle>
+              <CheckCircle2 className="h-4 w-4 text-green-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{isLoading ? "..." : deliveredOrders}</div>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Unpaid Orders</CardTitle>
-            <CreditCard className="h-4 w-4 text-red-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{isLoading ? "..." : unpaidOrders}</div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="239, 68, 68" clickEffect={true}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Unpaid Orders</CardTitle>
+              <CreditCard className="h-4 w-4 text-red-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{isLoading ? "..." : unpaidOrders}</div>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Delivered Today</CardTitle>
-            <CheckCircle2 className="h-4 w-4 text-blue-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{isLoading ? "..." : deliveredTodayOrders}</div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="59, 130, 246" clickEffect={true}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Delivered Today</CardTitle>
+              <CheckCircle2 className="h-4 w-4 text-blue-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{isLoading ? "..." : deliveredTodayOrders}</div>
+            </CardContent>
+          </Card>
+        </MagicCard>
       </div>
 
       <Tabs defaultValue="all" value={activeTab} onValueChange={setActiveTab}>
         <div className="flex items-center justify-between">
-          <TabsList>
-            <TabsTrigger value="all">All Orders</TabsTrigger>
-            <TabsTrigger value="pending">
-              Pending
-              {pendingOrders > 0 && (
-                <span className="ml-1 rounded-full bg-yellow-100 px-2 py-0.5 text-xs text-yellow-800">
-                  {pendingOrders}
-                </span>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="delivered">Delivered</TabsTrigger>
-            <TabsTrigger value="cancelled">Cancelled</TabsTrigger>
-          </TabsList>
+          <PillNav
+              items={[
+                { 
+                  label: "All Orders", 
+                  href: "#all",
+                  ariaLabel: "View all orders"
+                },
+                { 
+                  label: `Pending${pendingOrders > 0 ? ` (${pendingOrders})` : ''}`, 
+                  href: "#pending",
+                  ariaLabel: "View pending orders"
+                },
+                { 
+                  label: "Delivered", 
+                  href: "#delivered",
+                  ariaLabel: "View delivered orders"
+                },
+                { 
+                  label: "Cancelled", 
+                  href: "#cancelled",
+                  ariaLabel: "View cancelled orders"
+                }
+              ]}
+              activeHref={`#${activeTab}`}
+              className="relative"
+              onItemClick={(href) => {
+                const tab = href.replace('#', '');
+                setActiveTab(tab);
+              }}
+            />
           
           <div className="flex items-center space-x-2">
             <div className="relative">
@@ -594,19 +650,19 @@ export default function OrdersPage() {
             
             <Popover>
               <PopoverTrigger asChild>
-                <Button variant="outline" className="w-[240px] justify-start text-left font-normal">
+                <Button variant="outline" className="w-[180px] justify-start text-left font-normal">
                   <CalendarIcon className="mr-2 h-4 w-4" />
                   {dateRange?.from ? (
                     dateRange.to ? (
                       <>
-                        {format(dateRange.from, "LLL dd, y")} -{" "}
-                        {format(dateRange.to, "LLL dd, y")}
+                        {format(dateRange.from, "MMM dd")} -{" "}
+                        {format(dateRange.to, "MMM dd")}
                       </>
                     ) : (
-                      format(dateRange.from, "LLL dd, y")
+                      format(dateRange.from, "MMM dd, y")
                     )
                   ) : (
-                    <span>Pick a date range</span>
+                    <span>Pick date range</span>
                   )}
                 </Button>
               </PopoverTrigger>

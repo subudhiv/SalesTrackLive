@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
+import MagicCard from "@/components/MagicCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -184,17 +185,19 @@ export default function LocationMap() {
 
   if (error) {
     return (
-      <Card>
-        <CardContent className="p-6">
-          <div className="flex flex-col items-center justify-center gap-4">
-            <p className="text-red-500">{error}</p>
-            <Button variant="outline" onClick={fetchLocations}>
-              <RefreshCcw className="h-4 w-4 mr-2" />
-              Retry
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+      <MagicCard enableStars={true} enableBorderGlow={true} glowColor="239, 68, 68" clickEffect={true}>
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex flex-col items-center justify-center gap-4">
+              <p className="text-red-500">{error}</p>
+              <Button variant="outline" onClick={fetchLocations}>
+                <RefreshCcw className="h-4 w-4 mr-2" />
+                Retry
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </MagicCard>
     );
   }
 
@@ -239,8 +242,9 @@ export default function LocationMap() {
           </div>
           
           {showFilters && (
-            <Card className="mb-4">
-              <CardContent className="p-4 grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+            <MagicCard enableStars={true} enableBorderGlow={true} glowColor="59, 130, 246" clickEffect={true}>
+              <Card className="mb-4">
+                <CardContent className="p-4 grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
                 <div className="flex flex-col gap-2">
                   <Label htmlFor="date">Select Date</Label>
                   <Popover>
@@ -294,14 +298,17 @@ export default function LocationMap() {
                 </div>
               </CardContent>
             </Card>
+            </MagicCard>
           )}
           
           {loading ? (
-            <Card>
-              <CardContent className="p-6">
-                <Skeleton className="h-[400px] w-full" />
-              </CardContent>
-            </Card>
+            <MagicCard enableStars={true} enableBorderGlow={true} glowColor="107, 114, 128" clickEffect={true}>
+              <Card>
+                <CardContent className="p-6">
+                  <Skeleton className="h-[400px] w-full" />
+                </CardContent>
+              </Card>
+            </MagicCard>
           ) : (
             <div className="relative">
               {locations.length > 0 ? (

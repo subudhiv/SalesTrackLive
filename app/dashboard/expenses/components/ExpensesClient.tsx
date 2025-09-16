@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import { supabase } from "@/app/lib/supabase";
 import { createBrowserClient } from "@supabase/ssr";
 import { useAuth } from "@/app/context/auth-context";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import MagicCard from "@/components/MagicCard";
+import PillNav from "@/components/PillNav";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
   Table, TableBody, TableCell, TableHead, 
@@ -49,6 +51,7 @@ export default function ExpensesClient() {
   const [processingExpense, setProcessingExpense] = useState<string | null>(null);
   const { user } = useAuth();
   const searchParams = useSearchParams();
+  const router = useRouter();
   const statusFilter = searchParams.get('status');
   
   const supabaseClient = createBrowserClient(
@@ -217,6 +220,17 @@ export default function ExpensesClient() {
     if (statusFilter === 'approved') return 'approved';
     if (statusFilter === 'rejected') return 'rejected';
     return 'all';
+  };
+
+  // Handle tab change and update URL
+  const handleTabChange = (tab: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (tab === 'all') {
+      params.delete('status');
+    } else {
+      params.set('status', tab);
+    }
+    router.push(`/dashboard/expenses?${params.toString()}`, { scroll: false });
   };
 
   const ExpensesList = ({ expenses }: { expenses: Expense[] }) => {
@@ -485,45 +499,53 @@ export default function ExpensesClient() {
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Total Expenses</CardTitle>
-            <CardDescription>This month</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{formatCurrency(totalExpenses)}</div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="59, 130, 246" clickEffect={true}>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">Total Expenses</CardTitle>
+              <CardDescription>This month</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{formatCurrency(totalExpenses)}</div>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Pending Approval</CardTitle>
-            <CardDescription>Number of requests</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{pendingCount}</div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="245, 158, 11" clickEffect={true}>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">Pending Approval</CardTitle>
+              <CardDescription>Number of requests</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{pendingCount}</div>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Approved</CardTitle>
-            <CardDescription>This month</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{formatCurrency(approvedAmount)}</div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="34, 197, 94" clickEffect={true}>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">Approved</CardTitle>
+              <CardDescription>This month</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{formatCurrency(approvedAmount)}</div>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Rejected</CardTitle>
-            <CardDescription>This month</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{formatCurrency(rejectedAmount)}</div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="239, 68, 68" clickEffect={true}>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">Rejected</CardTitle>
+              <CardDescription>This month</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{formatCurrency(rejectedAmount)}</div>
+            </CardContent>
+          </Card>
+        </MagicCard>
       </div>
       
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -544,12 +566,38 @@ export default function ExpensesClient() {
       </div>
       
       <Tabs value={getCurrentTab()} className="w-full">
-        <TabsList className="grid grid-cols-4 max-w-md">
-          <TabsTrigger value="all">All</TabsTrigger>
-          <TabsTrigger value="pending">Pending</TabsTrigger>
-          <TabsTrigger value="approved">Approved</TabsTrigger>
-          <TabsTrigger value="rejected">Rejected</TabsTrigger>
-        </TabsList>
+        <div className="flex items-center justify-between">
+          <PillNav
+            items={[
+              {
+                label: "All",
+                href: "#all",
+                ariaLabel: "View all expenses"
+              },
+              {
+                label: "Pending",
+                href: "#pending",
+                ariaLabel: "View pending expenses"
+              },
+              {
+                label: "Approved",
+                href: "#approved",
+                ariaLabel: "View approved expenses"
+              },
+              {
+                label: "Rejected",
+                href: "#rejected",
+                ariaLabel: "View rejected expenses"
+              }
+            ]}
+            activeHref={`#${getCurrentTab()}`}
+            className="relative"
+            onItemClick={(href) => {
+              const tab = href.replace('#', '');
+              handleTabChange(tab);
+            }}
+          />
+        </div>
         
         <TabsContent value="all" className="space-y-6 mt-6">
           <Card>

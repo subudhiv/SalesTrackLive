@@ -50,6 +50,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import MagicCard from "@/components/MagicCard";
+import PillNav from "@/components/PillNav";
 interface Product {
   id: string;
   name: string;
@@ -942,75 +944,85 @@ export default function InventoryPage() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Products</CardTitle>
-            <Package className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{isLoading ? "..." : products.length}</div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="59, 130, 246" clickEffect={true}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Total Products</CardTitle>
+              <Package className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{isLoading ? "..." : products.length}</div>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Low Stock Items</CardTitle>
-            <AlertTriangle className="h-4 w-4 text-amber-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{isLoading ? "..." : lowStockProducts}</div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="245, 158, 11" clickEffect={true}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Low Stock Items</CardTitle>
+              <AlertTriangle className="h-4 w-4 text-amber-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{isLoading ? "..." : lowStockProducts}</div>
+            </CardContent>
+          </Card>
+        </MagicCard>
         
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Inventory Value</CardTitle>
-            <BarChart className="h-4 w-4 text-green-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{isLoading ? "..." : `₹${totalInventoryValue.toFixed(2)}`}</div>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="34, 197, 94" clickEffect={true}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Inventory Value</CardTitle>
+              <BarChart className="h-4 w-4 text-green-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{isLoading ? "..." : `₹${totalInventoryValue.toFixed(2)}`}</div>
+            </CardContent>
+          </Card>
+        </MagicCard>
       </div>
 
       <Tabs defaultValue="all" value={activeTab} onValueChange={setActiveTab}>
         <div className="flex items-center justify-between">
-          <TabsList>
-            <TabsTrigger value="all">
-              <ShoppingCart className="mr-2 h-4 w-4" />
-              All Products
-            </TabsTrigger>
-            <TabsTrigger value="low_stock">
-              <AlertCircle className="mr-2 h-4 w-4" />
-              Low Stock
-              {lowStockProducts > 0 && (
-                <span className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">
-                  {lowStockProducts}
-                </span>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="out_of_stock">
-              <XCircle className="mr-2 h-4 w-4" />
-              Out of Stock
-              {outOfStockProducts > 0 && (
-                <span className="ml-1 rounded-full bg-red-100 px-2 py-0.5 text-xs text-red-800">
-                  {outOfStockProducts}
-                </span>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="samples">
-              <Gift className="mr-2 h-4 w-4" />
-              Sample Management
-            </TabsTrigger>
-            <TabsTrigger value="returns">
-              <RotateCcw className="mr-2 h-4 w-4" />
-              Returns Management
-            </TabsTrigger>
-            <TabsTrigger value="store_inventory">
-              <Store className="mr-2 h-4 w-4" />
-              Store Inventory
-            </TabsTrigger>
-          </TabsList>
+          <PillNav
+            items={[
+              {
+                label: "All Products",
+                href: "#all",
+                ariaLabel: "View all products"
+              },
+              {
+                label: `Low Stock${lowStockProducts > 0 ? ` (${lowStockProducts})` : ''}`,
+                href: "#low_stock",
+                ariaLabel: "View low stock products"
+              },
+              {
+                label: `Out of Stock${outOfStockProducts > 0 ? ` (${outOfStockProducts})` : ''}`,
+                href: "#out_of_stock",
+                ariaLabel: "View out of stock products"
+              },
+              {
+                label: "Sample Management",
+                href: "#samples",
+                ariaLabel: "Manage sample items"
+              },
+              {
+                label: "Returns Management",
+                href: "#returns",
+                ariaLabel: "Manage product returns"
+              },
+              {
+                label: "Store Inventory",
+                href: "#store_inventory",
+                ariaLabel: "View store inventory"
+              }
+            ]}
+            activeHref={`#${activeTab}`}
+            className="relative"
+            onItemClick={(href) => {
+              const tab = href.replace('#', '');
+              setActiveTab(tab);
+            }}
+          />
           
           <div className="relative">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />

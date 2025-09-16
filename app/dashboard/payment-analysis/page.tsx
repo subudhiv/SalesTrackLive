@@ -16,6 +16,8 @@ import {
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { format } from "date-fns";
+import MagicCard from "@/components/MagicCard";
+import PillNav from "@/components/PillNav";
 import { 
   BarChart, 
   Bar, 
@@ -743,107 +745,157 @@ export default function PaymentAnalysisPage() {
           <div className="space-y-8">
             {/* Row 1: Core Business Metrics */}
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-              <Card className="p-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-muted-foreground">Total Revenue</p>
-                    <p className="text-3xl font-bold mt-2">{formatCurrency(paymentData.totalRevenue)}</p>
+              <MagicCard enableStars={true} enableBorderGlow={true} glowColor="34, 197, 94" clickEffect={true}>
+                <Card className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Total Revenue</p>
+                      <p className="text-3xl font-bold mt-2">{formatCurrency(paymentData.totalRevenue)}</p>
+                    </div>
+                    <DollarSign className="h-8 w-8 text-muted-foreground" />
                   </div>
-                  <DollarSign className="h-8 w-8 text-muted-foreground" />
-                </div>
-              </Card>
+                </Card>
+              </MagicCard>
               
-              <Card className="p-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-muted-foreground">Total Orders</p>
-                    <p className="text-3xl font-bold mt-2">{paymentData.paidOrders + paymentData.pendingOrders + paymentData.cancelledOrders}</p>
+              <MagicCard enableStars={true} enableBorderGlow={true} glowColor="59, 130, 246" clickEffect={true}>
+                <Card className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Total Orders</p>
+                      <p className="text-3xl font-bold mt-2">{paymentData.paidOrders + paymentData.pendingOrders + paymentData.cancelledOrders}</p>
+                    </div>
+                    <BarChart3 className="h-8 w-8 text-muted-foreground" />
                   </div>
-                  <BarChart3 className="h-8 w-8 text-muted-foreground" />
-                </div>
-              </Card>
+                </Card>
+              </MagicCard>
               
-              <Card className="p-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-muted-foreground">Average Order Value</p>
-                    <p className="text-3xl font-bold mt-2">{formatCurrency(paymentData.averageOrderValue)}</p>
+              <MagicCard enableStars={true} enableBorderGlow={true} glowColor="168, 85, 247" clickEffect={true}>
+                <Card className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Average Order Value</p>
+                      <p className="text-3xl font-bold mt-2">{formatCurrency(paymentData.averageOrderValue)}</p>
+                    </div>
+                    <TrendingUp className="h-8 w-8 text-muted-foreground" />
                   </div>
-                  <TrendingUp className="h-8 w-8 text-muted-foreground" />
-                </div>
-              </Card>
+                </Card>
+              </MagicCard>
               
-              <Card className="p-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-muted-foreground">Success Rate</p>
-                    <p className="text-3xl font-bold mt-2">
-                      {paymentData.paidOrders + paymentData.pendingOrders > 0 
-                        ? Math.round((paymentData.paidOrders / (paymentData.paidOrders + paymentData.pendingOrders)) * 100) 
-                        : 0}%
-                    </p>
+              <MagicCard enableStars={true} enableBorderGlow={true} glowColor="14, 165, 233" clickEffect={true}>
+                <Card className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Success Rate</p>
+                      <p className="text-3xl font-bold mt-2">
+                        {paymentData.paidOrders + paymentData.pendingOrders > 0 
+                          ? Math.round((paymentData.paidOrders / (paymentData.paidOrders + paymentData.pendingOrders)) * 100) 
+                          : 0}%
+                      </p>
+                    </div>
+                    <CreditCard className="h-8 w-8 text-muted-foreground" />
                   </div>
-                  <CreditCard className="h-8 w-8 text-muted-foreground" />
-                </div>
-              </Card>
+                </Card>
+              </MagicCard>
             </div>
             
             {/* Row 2: Order Status & Payment Types */}
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-6">
-              <Card className="p-6">
-                <div className="text-center">
-                  <p className="text-sm font-medium text-muted-foreground">Paid Orders</p>
-                  <p className="text-2xl font-bold text-green-600 mt-2">{paymentData.paidOrders}</p>
-                </div>
-              </Card>
+              <MagicCard enableStars={true} enableBorderGlow={true} glowColor="34, 197, 94" clickEffect={true}>
+                <Card className="p-6">
+                  <div className="text-center">
+                    <p className="text-sm font-medium text-muted-foreground">Paid Orders</p>
+                    <p className="text-2xl font-bold text-green-600 mt-2">{paymentData.paidOrders}</p>
+                  </div>
+                </Card>
+              </MagicCard>
               
-              <Card className="p-6">
-                <div className="text-center">
-                  <p className="text-sm font-medium text-muted-foreground">Unpaid Orders</p>
-                  <p className="text-2xl font-bold text-orange-600 mt-2">{paymentData.pendingOrders}</p>
-                </div>
-              </Card>
+              <MagicCard enableStars={true} enableBorderGlow={true} glowColor="245, 158, 11" clickEffect={true}>
+                <Card className="p-6">
+                  <div className="text-center">
+                    <p className="text-sm font-medium text-muted-foreground">Unpaid Orders</p>
+                    <p className="text-2xl font-bold text-orange-600 mt-2">{paymentData.pendingOrders}</p>
+                  </div>
+                </Card>
+              </MagicCard>
               
-              <Card className="p-6">
-                <div className="text-center">
-                  <p className="text-sm font-medium text-muted-foreground">Cancelled Orders</p>
-                  <p className="text-2xl font-bold text-gray-600 mt-2">{paymentData.cancelledOrders}</p>
-                </div>
-              </Card>
+              <MagicCard enableStars={true} enableBorderGlow={true} glowColor="107, 114, 128" clickEffect={true}>
+                <Card className="p-6">
+                  <div className="text-center">
+                    <p className="text-sm font-medium text-muted-foreground">Cancelled Orders</p>
+                    <p className="text-2xl font-bold text-gray-600 mt-2">{paymentData.cancelledOrders}</p>
+                  </div>
+                </Card>
+              </MagicCard>
               
-              <Card className="p-6">
-                <div className="text-center">
-                  <p className="text-sm font-medium text-muted-foreground">Cash Orders</p>
-                  <p className="text-2xl font-bold text-green-600 mt-2">{paymentData.cashOrders}</p>
-                </div>
-              </Card>
+              <MagicCard enableStars={true} enableBorderGlow={true} glowColor="34, 197, 94" clickEffect={true}>
+                <Card className="p-6">
+                  <div className="text-center">
+                    <p className="text-sm font-medium text-muted-foreground">Cash Orders</p>
+                    <p className="text-2xl font-bold text-green-600 mt-2">{paymentData.cashOrders}</p>
+                  </div>
+                </Card>
+              </MagicCard>
               
-              <Card className="p-6">
-                <div className="text-center">
-                  <p className="text-sm font-medium text-muted-foreground">Credit Orders</p>
-                  <p className="text-2xl font-bold text-blue-600 mt-2">{paymentData.creditOrders}</p>
-                </div>
-              </Card>
+              <MagicCard enableStars={true} enableBorderGlow={true} glowColor="59, 130, 246" clickEffect={true}>
+                <Card className="p-6">
+                  <div className="text-center">
+                    <p className="text-sm font-medium text-muted-foreground">Credit Orders</p>
+                    <p className="text-2xl font-bold text-blue-600 mt-2">{paymentData.creditOrders}</p>
+                  </div>
+                </Card>
+              </MagicCard>
               
-              <Card className="p-6">
-                <div className="text-center">
-                  <p className="text-sm font-medium text-muted-foreground">Outstanding</p>
-                  <p className="text-2xl font-bold text-red-600 mt-2">{formatCurrency(paymentData.outstandingAmount)}</p>
-                </div>
-              </Card>
+              <MagicCard enableStars={true} enableBorderGlow={true} glowColor="239, 68, 68" clickEffect={true}>
+                <Card className="p-6">
+                  <div className="text-center">
+                    <p className="text-sm font-medium text-muted-foreground">Outstanding</p>
+                    <p className="text-2xl font-bold text-red-600 mt-2">{formatCurrency(paymentData.outstandingAmount)}</p>
+                  </div>
+                </Card>
+              </MagicCard>
             </div>
           </div>
           
           <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-            <TabsList className="grid w-full grid-cols-5">
-              <TabsTrigger value=""></TabsTrigger>
-              <TabsTrigger value="cash">Cash Orders</TabsTrigger>
-              <TabsTrigger value="credit">Credit Orders</TabsTrigger>
-              <TabsTrigger value="outstanding">Outstanding</TabsTrigger>
-              <TabsTrigger value="stores">Top Stores</TabsTrigger>
-            </TabsList>
+            <div className="flex items-center justify-between">
+              <PillNav
+                items={[
+                  {
+                    label: "Overview",
+                    href: "#overview",
+                    ariaLabel: "View payment overview"
+                  },
+                  {
+                    label: "Cash Orders",
+                    href: "#cash",
+                    ariaLabel: "View cash orders"
+                  },
+                  {
+                    label: "Credit Orders",
+                    href: "#credit",
+                    ariaLabel: "View credit orders"
+                  },
+                  {
+                    label: "Outstanding",
+                    href: "#outstanding",
+                    ariaLabel: "View outstanding payments"
+                  },
+                  {
+                    label: "Top Stores",
+                    href: "#stores",
+                    ariaLabel: "View top performing stores"
+                  }
+                ]}
+                activeHref={activeTab ? `#${activeTab}` : '#overview'}
+                className="relative"
+                onItemClick={(href) => {
+                  const tab = href.replace('#', '');
+                  setActiveTab(tab);
+                }}
+              />
+            </div>
             
-            <TabsContent value="" className="space-y-4">
+            <TabsContent value="overview" className="space-y-4">
               <Card>
                 <CardHeader>
                   <CardTitle>Revenue Over Time</CardTitle>
@@ -1008,48 +1060,6 @@ export default function PaymentAnalysisPage() {
               )}
             </TabsContent>
             
-            <TabsContent value="methods" className="space-y-4">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Payment Methods Distribution</CardTitle>
-                  <CardDescription>
-                    Breakdown of orders by payment method
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  {Object.keys(paymentData.paymentMethods).length > 0 ? (
-                    <div className="space-y-4">
-                      {Object.entries(paymentData.paymentMethods).map(([method, count]) => {
-                        const percentage = Math.round((count / paymentData.paidOrders) * 100);
-                        
-                        return (
-                          <div key={method} className="space-y-1">
-                            <div className="flex items-center justify-between">
-                              <div className="capitalize">{method}</div>
-                              <div className="text-sm text-muted-foreground">{count} orders ({percentage}%)</div>
-                            </div>
-                            <div className="h-2 w-full bg-gray-200 rounded-full overflow-hidden">
-                              <div 
-                                className={`h-full rounded-full ${
-                                  method === 'cash' ? 'bg-green-500' : 
-                                  method === 'credit' ? 'bg-blue-500' : 
-                                  method === 'upi' ? 'bg-purple-500' : 'bg-gray-500'
-                                }`}
-                                style={{ width: `${percentage}%` }}
-                              ></div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div className="py-8 text-center">
-                      <p className="text-muted-foreground">No payment method data available</p>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            </TabsContent>
             
             <TabsContent value="stores" className="space-y-4">
               <Card>

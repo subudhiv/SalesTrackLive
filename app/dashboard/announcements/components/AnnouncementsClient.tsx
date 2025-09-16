@@ -5,6 +5,7 @@ import { useAuth } from "@/app/context/auth-context";
 import { createBrowserClient } from "@supabase/ssr";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import MagicCard from "@/components/MagicCard";
 import { 
   Table, TableBody, TableCell, TableHead, 
   TableHeader, TableRow 
@@ -720,22 +721,25 @@ export default function AnnouncementsClient() {
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card className="col-span-2">
-          <CardHeader>
-            <CardTitle>All Announcements</CardTitle>
-            <CardDescription>Manage announcements for your team</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <AnnouncementsList announcements={filteredAnnouncements} />
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="59, 130, 246" clickEffect={true}>
+          <Card className="col-span-2">
+            <CardHeader>
+              <CardTitle>All Announcements</CardTitle>
+              <CardDescription>Manage announcements for your team</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <AnnouncementsList announcements={filteredAnnouncements} />
+            </CardContent>
+          </Card>
+        </MagicCard>
         
         <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Announcement Stats</CardTitle>
-              <CardDescription>Overview of your announcements</CardDescription>
-            </CardHeader>
+          <MagicCard enableStars={true} enableBorderGlow={true} glowColor="168, 85, 247" clickEffect={true}>
+            <Card>
+              <CardHeader>
+                <CardTitle>Announcement Stats</CardTitle>
+                <CardDescription>Overview of your announcements</CardDescription>
+              </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex justify-between items-center">
                 <span className="text-sm text-muted-foreground">Active</span>
@@ -755,12 +759,14 @@ export default function AnnouncementsClient() {
               </div>
             </CardContent>
           </Card>
+          </MagicCard>
           
-          <Card>
-            <CardHeader>
-              <CardTitle>Unread Announcements</CardTitle>
-              <CardDescription>Announcements not read by team</CardDescription>
-            </CardHeader>
+          <MagicCard enableStars={true} enableBorderGlow={true} glowColor="34, 197, 94" clickEffect={true}>
+            <Card>
+              <CardHeader>
+                <CardTitle>Unread Announcements</CardTitle>
+                <CardDescription>Announcements not read by team</CardDescription>
+              </CardHeader>
             <CardContent>
               {loading ? (
                 <div className="flex justify-center items-center py-4">
@@ -782,6 +788,7 @@ export default function AnnouncementsClient() {
               )}
             </CardContent>
           </Card>
+          </MagicCard>
         </div>
       </div>
     </div>

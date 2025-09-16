@@ -41,6 +41,7 @@ import {
 } from "@/components/ui/select";
 import { format, startOfMonth, endOfMonth, isWithinInterval, parseISO } from "date-fns";
 import { DateRange } from "react-day-picker";
+import MagicCard from "@/components/MagicCard";
 
 // Define dashboard stats type
 interface DashboardStats {
@@ -1845,10 +1846,11 @@ export default function DashboardPage() {
       </div>
       
       {showFilters && (
-        <Card className="mb-4">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-lg">Filter Dashboard Data</CardTitle>
-          </CardHeader>
+        <MagicCard enableBorderGlow={true} glowColor="99, 102, 241" clickEffect={true}>
+          <Card className="mb-4">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-lg">Filter Dashboard Data</CardTitle>
+            </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <div>
@@ -1932,59 +1934,68 @@ export default function DashboardPage() {
             </div>
           </CardContent>
         </Card>
+        </MagicCard>
       )}
       
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Merchandisers</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{filteredStats.merchandisers}</div>
-            <p className="text-xs text-muted-foreground">
-              Active merchandisers across all regions
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Monthly Orders</CardTitle>
-            <ShoppingCart className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{filteredStats.ordersThisMonth}</div>
-            <p className="text-xs text-muted-foreground flex items-center">
-                  <ArrowUp className="mr-1 h-3 w-3 text-green-500" />
-              New orders this month
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Active Stores</CardTitle>
-            <StoreIcon className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{filteredStats.activeStores}</div>
-            <p className="text-xs text-muted-foreground">
-              Stores with active status
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Monthly Revenue</CardTitle>
-            <BarChart className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">₹{filteredStats.revenueThisMonth.toFixed(2)}</div>
-            <p className="text-xs text-muted-foreground flex items-center">
-                  <ArrowUp className="mr-1 h-3 w-3 text-green-500" />
-              Revenue this month
-            </p>
-          </CardContent>
-        </Card>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="59, 130, 246" clickEffect={true}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Total Merchandisers</CardTitle>
+              <Users className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{filteredStats.merchandisers}</div>
+              <p className="text-xs text-muted-foreground">
+                Active merchandisers across all regions
+              </p>
+            </CardContent>
+          </Card>
+        </MagicCard>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="16, 185, 129" clickEffect={true}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Monthly Orders</CardTitle>
+              <ShoppingCart className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{filteredStats.ordersThisMonth}</div>
+              <p className="text-xs text-muted-foreground flex items-center">
+                    <ArrowUp className="mr-1 h-3 w-3 text-green-500" />
+                New orders this month
+              </p>
+            </CardContent>
+          </Card>
+        </MagicCard>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="245, 158, 11" clickEffect={true}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Active Stores</CardTitle>
+              <StoreIcon className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{filteredStats.activeStores}</div>
+              <p className="text-xs text-muted-foreground">
+                Stores with active status
+              </p>
+            </CardContent>
+          </Card>
+        </MagicCard>
+        <MagicCard enableStars={true} enableBorderGlow={true} glowColor="139, 92, 246" clickEffect={true}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Monthly Revenue</CardTitle>
+              <BarChart className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">₹{filteredStats.revenueThisMonth.toFixed(2)}</div>
+              <p className="text-xs text-muted-foreground flex items-center">
+                    <ArrowUp className="mr-1 h-3 w-3 text-green-500" />
+                Revenue this month
+              </p>
+            </CardContent>
+          </Card>
+        </MagicCard>
       </div>
 
       <div className="space-y-4">
@@ -1999,10 +2010,11 @@ export default function DashboardPage() {
         
         <TabsContent value="overview" className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <CardTitle>Revenue Overview</CardTitle>
-              </CardHeader>
+            <MagicCard enableBorderGlow={true} glowColor="34, 197, 94" clickEffect={true}>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Revenue Overview</CardTitle>
+                </CardHeader>
               <CardContent className="p-4">
 
                 <ResponsiveContainer width="100%" height={300}>
@@ -2047,8 +2059,10 @@ export default function DashboardPage() {
                 </ResponsiveContainer>
               </CardContent>
             </Card>
+            </MagicCard>
             
-          <Card>
+          <MagicCard enableBorderGlow={true} glowColor="168, 85, 247" clickEffect={true}>
+            <Card>
             <CardHeader>
               <CardTitle>Monthly Visit Statistics</CardTitle>
             </CardHeader>
@@ -2123,15 +2137,17 @@ export default function DashboardPage() {
               </div>
             </CardContent>
           </Card>
+          </MagicCard>
           </div>
         </TabsContent>
         
         <TabsContent value="recent" className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <CardTitle>Recent Visits</CardTitle>
-              </CardHeader>
+            <MagicCard enableBorderGlow={true} glowColor="236, 72, 153" clickEffect={true}>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Recent Visits</CardTitle>
+                </CardHeader>
               <CardContent className="p-4">
                 {filteredRecentVisits.length > 0 ? (
                   <div className="space-y-4">
@@ -2168,11 +2184,13 @@ export default function DashboardPage() {
                 )}
               </CardContent>
             </Card>
+            </MagicCard>
             
-            <Card>
-              <CardHeader>
-                <CardTitle>Recent Orders</CardTitle>
-              </CardHeader>
+            <MagicCard enableBorderGlow={true} glowColor="14, 165, 233" clickEffect={true}>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Recent Orders</CardTitle>
+                </CardHeader>
               <CardContent className="p-4">
                 {filteredRecentOrders.length > 0 ? (
                   <div className="space-y-4">
@@ -2230,6 +2248,7 @@ export default function DashboardPage() {
                 )}
               </CardContent>
             </Card>
+            </MagicCard>
           </div>
         </TabsContent>
         
