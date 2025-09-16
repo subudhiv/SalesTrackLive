@@ -7,6 +7,7 @@ import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import ElectricBorder from "@/components/ElectricBorder";
 import { 
   LayoutDashboard, 
   Users, 
@@ -361,9 +362,10 @@ export default function LandingPage() {
             
             {/* Hero Image/Animation */}
             <div className="flex-1 w-full max-w-lg animate-fade-in-up animation-delay-300">
-              <div className="relative bg-gradient-to-br from-blue-500 to-purple-600 p-2 rounded-2xl shadow-2xl transform hover:scale-105 transition-all duration-500 hover:shadow-blue-500/25">
-                <div className="bg-white dark:bg-slate-900 rounded-xl overflow-hidden">
-                  <div className="p-4 border-b border-slate-100 dark:border-slate-800">
+              <ElectricBorder color="#8B5CF6" speed={1.0} chaos={0.8} thickness={3}>
+                <div className="relative bg-gradient-to-br from-blue-500 to-purple-600 p-2 rounded-2xl shadow-2xl transform hover:scale-105 transition-all duration-500 hover:shadow-blue-500/25">
+                  <div className="bg-white dark:bg-slate-900 rounded-xl overflow-hidden">
+                    <div className="p-4 border-b border-slate-100 dark:border-slate-800">
                     <div className="flex items-center">
                       <div className="flex space-x-1.5">
                         <div className="w-3 h-3 rounded-full bg-red-500"></div>
@@ -371,6 +373,7 @@ export default function LandingPage() {
                         <div className="w-3 h-3 rounded-full bg-green-500"></div>
                       </div>
                       <div className="ml-3 text-xs text-slate-400">SalesTrackLive Dashboard</div>
+                    </div>
                     </div>
                   </div>
                   <div className="relative">
@@ -407,7 +410,7 @@ export default function LandingPage() {
                     </div>
                   </div>
                 </div>
-              </div>
+              </ElectricBorder>
             </div>
           </div>
         </div>

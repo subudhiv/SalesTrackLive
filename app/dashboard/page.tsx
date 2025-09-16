@@ -3013,7 +3013,7 @@ export default function DashboardPage() {
                             const sortedProducts = Object.values(productSales)
                               .sort((a, b) => b.revenue - a.revenue)
                               .slice(0, 10); // Take top 10
-                            
+                            //he
                             return sortedProducts.length > 0 ? (
                               sortedProducts.map((product, index) => (
                                 <tr key={index} className="border-b hover:bg-gray-50">
